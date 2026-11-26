@@ -10,6 +10,7 @@ import { Progress } from "@/components/ui/progress";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { currentStudent, materials, exams, performance, weakTopics, type Material } from "@/lib/mock-data";
 import { toast } from "sonner";
+import { QuizMaker } from "@/components/selftest/QuizMaker";
 
 export const Route = createFileRoute("/student")({
   head: () => ({ meta: [
@@ -81,6 +82,8 @@ function Student() {
             </Section>
           </div>
         </div>
+
+        <QuizMaker teacherTopics={Array.from(new Set(materials.filter((m) => m.available && m.topic).map((m) => m.topic!)))} />
 
         <Section title="Classroom notes" desc={approved.length ? `Shared by ${approved.map((t) => t.name).join(", ")}` : "Notes appear once a teacher approves you."}>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

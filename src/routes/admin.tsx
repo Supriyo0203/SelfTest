@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { users as seed, violations, type Status } from "@/lib/mock-data";
+import { users as seed, violations, exams, type Status } from "@/lib/mock-data";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/admin")({
@@ -27,6 +28,7 @@ function Admin() {
   const [q, setQ] = useState("");
   const [role, setRole] = useState("all");
   const [status, setStatus] = useState("all");
+  const [kpi, setKpi] = useState<null | "teachers" | "students" | "pending" | "live" | "alerts">(null);
   const rows = useMemo(() => list.filter((u) =>
     (role === "all" || u.role === role) && (status === "all" || u.status === status) &&
     (u.name + u.id).toLowerCase().includes(q.toLowerCase())), [list, q, role, status]);
@@ -38,12 +40,14 @@ function Admin() {
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-8">
         <h1 className="text-2xl font-bold">Platform overview</h1>
         <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
-          <Kpi label="Total Teachers" value={list.filter((u) => u.role === "teacher").length} icon={<GraduationCap className="h-4 w-4" />} />
-          <Kpi label="Active Students" value={list.filter((u) => u.role === "student" && u.status === "active").length} icon={<Users className="h-4 w-4" />} tone="success" />
-          <Kpi label="Pending Verifications" value={list.filter((u) => u.status === "pending").length} icon={<Clock className="h-4 w-4" />} tone="warning" />
-          <Kpi label="Live Exams" value={2} icon={<Radio className="h-4 w-4" />} />
-          <Kpi label="Integrity Alerts" value={violations.length} icon={<AlertTriangle className="h-4 w-4" />} tone="danger" />
+          <Kpi label="Total Teachers" onClick={() => setKpi("teachers")} value={list.filter((u) => u.role === "teacher").length} icon={<GraduationCap className="h-4 w-4" />} />
+          <Kpi label="Active Students" onClick={() => setKpi("students")} value={list.filter((u) => u.role === "student" && u.status === "active").length} icon={<Users className="h-4 w-4" />} tone="success" />
+          <Kpi label="Pending Verifications" onClick={() => setKpi("pending")} value={list.filter((u) => u.status === "pending").length} icon={<Clock className="h-4 w-4" />} tone="warning" />
+          <Kpi label="Live Exams" onClick={() => setKpi("live")} value={exams.filter((e) => e.camera).length} icon={<Radio className="h-4 w-4" />} />
+          <Kpi label="Integrity Alerts" onClick={() => setKpi("alerts")} value={violations.length} icon={<AlertTriangle className="h-4 w-4" />} tone="danger" />
         </div>
+        <p className="-mt-3 text-sm text-muted-foreground">Tap any card to see what it means and who is in it.</p>
+        <KpiDialog kind={kpi} list={list} onClose={() => setKpi(null)} onApprove={(id) => set(id, "active")} />
         <Section title="User management" desc="Search, filter and moderate every account.">
           <div className="mb-4 flex flex-wrap gap-2">
             <div className="relative min-w-56 flex-1">
@@ -78,5 +82,43 @@ function Admin() {
         </Section>
       </main>
     </div>
+  );
+}
+
+const kpiInfo = {
+  teachers: { title: "Total Teachers", desc: "Every teacher account on SelfTest. Each teacher gets a TCH ID that students use to join their classroom." },
+  students: { title: "Active Students", desc: "Students who are approved and can currently see notes and take exams." },
+  pending: { title: "Pending Verifications", desc: "New teachers and students waiting for approval. Approve them here so they can start using SelfTest." },
+  live: { title: "Live / Proctored Exams", desc: "Exams that run in proctored mode — student cameras are on and the teacher watches them live." },
+  alerts: { title: "Integrity Alerts", desc: "Cheating signals caught during exams, like switching tabs or leaving fullscreen." },
+} as const;
+
+function KpiDialog({ kind, list, onClose, onApprove }: { kind: keyof typeof kpiInfo | null; list: typeof seed; onClose: () => void; onApprove: (id: string) => void }) {
+  const info = kind ? kpiInfo[kind] : null;
+  const people = kind === "teachers" ? list.filter((u) => u.role === "teacher")
+    : kind === "students" ? list.filter((u) => u.role === "student" && u.status === "active")
+    : kind === "pending" ? list.filter((u) => u.status === "pending") : [];
+  return (
+    <Dialog open={!!kind} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        {info && <DialogHeader><DialogTitle>{info.title}</DialogTitle><DialogDescription>{info.desc}</DialogDescription></DialogHeader>}
+        <div className="max-h-80 space-y-2 overflow-y-auto">
+          {people.map((u) => (
+            <div key={u.id} className="flex items-center gap-3 rounded-lg border p-3 text-sm">
+              <IdChip id={u.id} /><span className="flex-1 font-medium">{u.name}</span>
+              {kind === "pending" ? <Button size="sm" variant="success" onClick={() => onApprove(u.id)}><Check className="h-4 w-4" />Approve</Button>
+                : <Badge variant={statusBadge[u.status]} className="capitalize">{u.status}</Badge>}
+            </div>
+          ))}
+          {kind === "live" && exams.filter((e) => e.camera).map((e) => (
+            <div key={e.id} className="rounded-lg border p-3 text-sm"><div className="font-medium">{e.title}</div><div className="text-xs text-muted-foreground">{new Date(e.scheduledAt).toLocaleString()} · {e.duration} min · camera on</div></div>
+          ))}
+          {kind === "alerts" && violations.map((v, i) => (
+            <div key={i} className="flex items-center gap-3 rounded-lg border p-3 text-sm"><IdChip id={v.student} /><div className="flex-1"><div className="font-medium">{v.type}</div><div className="text-xs text-muted-foreground">{v.exam}</div></div><span className="font-mono text-xs text-muted-foreground">{v.at}</span></div>
+          ))}
+          {kind && kind !== "live" && kind !== "alerts" && people.length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">Nobody here right now.</p>}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

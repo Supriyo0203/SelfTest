@@ -30,15 +30,16 @@ export const verificationQueue = [
 
 export type Material = {
   id: string; title: string; subject: string; size: string;
+  topic?: string; folder?: string;
   available: boolean; download: boolean; share: boolean; antiScreenshot: boolean;
   content: string;
 };
 export const materials: Material[] = [
-  { id: "m1", title: "Newton's Laws — Complete Notes", subject: "Physics", size: "2.4 MB", available: true, download: false, share: false, antiScreenshot: true,
+  { id: "m1", title: "Newton's Laws — Complete Notes", subject: "Physics", topic: "Laws of Motion", folder: "Mechanics", size: "2.4 MB", available: true, download: false, share: false, antiScreenshot: true,
     content: "First Law (Inertia): A body remains at rest or in uniform motion unless acted on by an external net force.\n\nSecond Law: The net force on a body equals the rate of change of its momentum, F = ma for constant mass.\n\nThird Law: For every action there is an equal and opposite reaction. Forces always occur in pairs acting on different bodies.\n\nApplications: friction, tension in strings, motion on inclined planes, and rocket propulsion." },
-  { id: "m2", title: "Work, Energy & Power", subject: "Physics", size: "1.8 MB", available: true, download: true, share: true, antiScreenshot: false,
+  { id: "m2", title: "Work, Energy & Power", subject: "Physics", topic: "Energy", folder: "Mechanics", size: "1.8 MB", available: true, download: true, share: true, antiScreenshot: false,
     content: "Work W = F·d·cosθ. Kinetic energy K = ½mv². Work–energy theorem: net work equals change in kinetic energy. Power P = W/t, measured in watts." },
-  { id: "m3", title: "Rotational Dynamics (Draft)", subject: "Physics", size: "3.1 MB", available: false, download: false, share: false, antiScreenshot: true, content: "" },
+  { id: "m3", title: "Rotational Dynamics (Draft)", subject: "Physics", topic: "Rotational Dynamics", folder: "Rotation", size: "3.1 MB", available: false, download: false, share: false, antiScreenshot: true, content: "" },
 ];
 
 export type ExamType = "MOCK" | "QUIZ" | "PIQ";

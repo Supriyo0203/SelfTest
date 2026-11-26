@@ -40,13 +40,13 @@ export function Section({ title, desc, action, children }: { title: string; desc
   );
 }
 
-export function Kpi({ label, value, icon, tone = "default" }: { label: string; value: string | number; icon: ReactNode; tone?: "default" | "success" | "warning" | "danger" }) {
+export function Kpi({ label, value, icon, tone = "default", onClick }: { label: string; value: string | number; icon: ReactNode; tone?: "default" | "success" | "warning" | "danger"; onClick?: () => void }) {
   const tones = { default: "bg-secondary text-primary", success: "bg-success-soft text-success", warning: "bg-warning-soft text-warning-foreground", danger: "bg-danger-soft text-destructive" };
   return (
-    <div className="rounded-2xl border bg-card p-4 shadow-card">
+    <button type="button" onClick={onClick} className="rounded-2xl border bg-card p-4 text-left shadow-card transition hover:border-primary hover:-translate-y-0.5">
       <div className={`mb-3 grid h-9 w-9 place-items-center rounded-lg ${tones[tone]}`}>{icon}</div>
       <div className="font-mono text-2xl font-semibold">{value}</div>
       <div className="text-xs text-muted-foreground">{label}</div>
-    </div>
+    </button>
   );
 }

@@ -1,0 +1,200 @@
+import { useEffect, useRef, useState } from "react";
+import { Sparkles, Plus, UploadCloud, Trash2, Video, Camera, AlertTriangle, Wand2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { IdChip } from "@/components/selftest/AppHeader";
+import { generateQuestions, addExam, type Difficulty } from "@/lib/quiz-generator";
+import type { ExamType, Question } from "@/lib/mock-data";
+import { toast } from "sonner";
+
+export function UploadNoteDialog({ folders, onUpload, onNewFolder }: { folders: string[]; onUpload: (f: File, topic: string, folder: string) => void; onNewFolder: (name: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
+  const [topic, setTopic] = useState("");
+  const [folder, setFolder] = useState(folders[0] ?? "");
+  const [newFolder, setNewFolder] = useState("");
+  const save = () => {
+    if (!file) { toast.error("Choose a file first"); return; }
+    if (!topic.trim()) { toast.error("Give the topic name"); return; }
+    let f = folder;
+    if (newFolder.trim()) { f = newFolder.trim(); onNewFolder(f); }
+    if (!f) { toast.error("Choose or create a folder"); return; }
+    onUpload(file, topic.trim(), f); setOpen(false); setFile(null); setTopic(""); setNewFolder("");
+  };
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild><Button size="sm"><UploadCloud className="h-4 w-4" />Upload note</Button></DialogTrigger>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Upload a note</DialogTitle><DialogDescription>Give it a topic and put it in a folder.</DialogDescription></DialogHeader>
+        <div className="grid gap-3">
+          <label className="flex cursor-pointer flex-col items-center gap-1 rounded-xl border-2 border-dashed p-4 text-center text-sm text-muted-foreground hover:border-primary">
+            <UploadCloud className="h-5 w-5 text-primary" />{file ? file.name : "Click to choose a PDF or file"}
+            <input type="file" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          </label>
+          <div className="space-y-1.5"><Label>Topic name</Label><Input placeholder="e.g. Projectile Motion" value={topic} onChange={(e) => setTopic(e.target.value)} /></div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5"><Label>Folder</Label>
+              <Select value={folder} onValueChange={setFolder}><SelectTrigger><SelectValue placeholder="Choose" /></SelectTrigger>
+                <SelectContent>{folders.map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}</SelectContent></Select></div>
+            <div className="space-y-1.5"><Label>…or new folder</Label><Input placeholder="New folder name" value={newFolder} onChange={(e) => setNewFolder(e.target.value)} /></div>
+          </div>
+        </div>
+        <DialogFooter><Button onClick={save}>Upload</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const blank = (): Question => ({ id: crypto.randomUUID(), topic: "", text: "", options: ["", "", "", ""], correct: 0, explanation: "" });
+
+export function ExamBuilder({ topics, onCreated }: { topics: string[]; onCreated: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState("");
+  const [type, setType] = useState<ExamType>("QUIZ");
+  const [duration, setDuration] = useState(30);
+  const [marks, setMarks] = useState(4);
+  const [negative, setNegative] = useState(1);
+  const [when, setWhen] = useState("");
+  const [proctored, setProctored] = useState(true);
+  const [topic, setTopic] = useState(topics[0] ?? "");
+  const [level, setLevel] = useState<Difficulty | "mixed">("medium");
+  const [count, setCount] = useState(10);
+  const [qs, setQs] = useState<Question[]>([]);
+  const [draft, setDraft] = useState<Question>(blank());
+
+  const aiGen = () => { setQs((q) => [...q, ...generateQuestions(topic, level, count)]); toast.success(`AI drafted ${count} ${level} questions on ${topic}`); };
+  const aiSolve = () => {
+    if (!draft.text.trim()) { toast.error("Write the question first"); return; }
+    const ans = draft.options[draft.correct] || "the marked option";
+    setDraft({ ...draft, explanation: `Correct answer: ${ans}. The other options don't satisfy the condition in the question. (AI draft — edit as needed.)` });
+  };
+  const addOwn = () => {
+    if (!draft.text.trim() || draft.options.some((o) => !o.trim())) { toast.error("Fill the question and all 4 options"); return; }
+    setQs((q) => [...q, { ...draft, topic: draft.topic || topic || "General" }]); setDraft(blank()); toast.success("Question added");
+  };
+  const save = () => {
+    if (!title.trim()) { toast.error("Give the exam a title"); return; }
+    if (!qs.length) { toast.error("Add at least one question"); return; }
+    addExam({ title, type, duration, marks, negative, scheduledAt: when ? new Date(when).toISOString() : new Date().toISOString(), selfPractice: !proctored, camera: proctored, questions: qs });
+    toast.success(`"${title}" saved with ${qs.length} questions`); setOpen(false); setQs([]); setTitle(""); onCreated();
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild><Button size="sm"><Plus className="h-4 w-4" />Create new exam</Button></DialogTrigger>
+      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+        <DialogHeader><DialogTitle>Create new exam</DialogTitle></DialogHeader>
+        <div className="grid gap-3">
+          <div className="space-y-1.5"><Label>Title</Label><Input placeholder="Thermodynamics Quiz" value={title} onChange={(e) => setTitle(e.target.value)} /></div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="space-y-1.5"><Label>Type</Label>
+              <Select value={type} onValueChange={(v) => setType(v as ExamType)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="MOCK">Mock Test</SelectItem><SelectItem value="QUIZ">Quiz</SelectItem><SelectItem value="PIQ">PIQ</SelectItem></SelectContent></Select></div>
+            <div className="space-y-1.5"><Label>Minutes</Label><Input type="number" value={duration} onChange={(e) => setDuration(+e.target.value)} /></div>
+            <div className="space-y-1.5"><Label>+ Marks</Label><Input type="number" value={marks} onChange={(e) => setMarks(+e.target.value)} /></div>
+            <div className="space-y-1.5"><Label>− Marks</Label><Input type="number" step={0.25} value={negative} onChange={(e) => setNegative(+e.target.value)} /></div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5"><Label>Schedule</Label><Input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} /></div>
+            <label className="flex items-center justify-between rounded-lg bg-muted p-3 text-sm">
+              <span><span className="font-medium">{proctored ? "Proctored (camera on)" : "Self-practice"}</span></span>
+              <Switch checked={proctored} onCheckedChange={setProctored} />
+            </label>
+          </div>
+
+          <Tabs defaultValue="ai" className="mt-2">
+            <TabsList className="grid w-full grid-cols-2"><TabsTrigger value="ai"><Sparkles className="mr-1 h-4 w-4" />Generate with AI</TabsTrigger><TabsTrigger value="own">Write my own</TabsTrigger></TabsList>
+            <TabsContent value="ai" className="space-y-3 pt-2">
+              <div className="grid grid-cols-3 gap-3">
+                <div className="space-y-1.5"><Label>Topic</Label><Input list="teacher-topics" value={topic} onChange={(e) => setTopic(e.target.value)} />
+                  <datalist id="teacher-topics">{topics.map((t) => <option key={t} value={t} />)}</datalist></div>
+                <div className="space-y-1.5"><Label>Hard level</Label>
+                  <Select value={level} onValueChange={(v) => setLevel(v as Difficulty | "mixed")}><SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent><SelectItem value="easy">Easy</SelectItem><SelectItem value="medium">Medium</SelectItem><SelectItem value="hard">Hard</SelectItem><SelectItem value="mixed">Mixed</SelectItem></SelectContent></Select></div>
+                <div className="space-y-1.5"><Label>Questions</Label><Input type="number" min={1} max={50} value={count} onChange={(e) => setCount(Math.max(1, Math.min(50, +e.target.value)))} /></div>
+              </div>
+              <Button variant="hero" className="w-full" onClick={aiGen}><Sparkles className="h-4 w-4" />Generate questions with solutions</Button>
+            </TabsContent>
+            <TabsContent value="own" className="space-y-2 pt-2">
+              <Textarea placeholder="Write your question" value={draft.text} onChange={(e) => setDraft({ ...draft, text: e.target.value })} />
+              <div className="grid grid-cols-2 gap-2">
+                {draft.options.map((o, i) => (
+                  <label key={i} className="flex items-center gap-2">
+                    <input type="radio" name="correct" checked={draft.correct === i} onChange={() => setDraft({ ...draft, correct: i })} aria-label={`Mark option ${i + 1} correct`} />
+                    <Input placeholder={`Option ${i + 1}`} value={o} onChange={(e) => setDraft({ ...draft, options: draft.options.map((x, j) => j === i ? e.target.value : x) })} />
+                  </label>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">Select the circle next to the right answer.</p>
+              <Textarea placeholder="Solution / explanation" value={draft.explanation} onChange={(e) => setDraft({ ...draft, explanation: e.target.value })} />
+              <div className="flex gap-2"><Button variant="outline" onClick={aiSolve}><Wand2 className="h-4 w-4 text-primary" />Write solution with AI</Button><Button onClick={addOwn}><Plus className="h-4 w-4" />Add question</Button></div>
+            </TabsContent>
+          </Tabs>
+
+          {qs.length > 0 && (
+            <div className="space-y-2 rounded-xl border p-3">
+              <div className="text-sm font-semibold">{qs.length} questions in this exam</div>
+              <div className="max-h-56 space-y-2 overflow-y-auto">
+                {qs.map((q, i) => (
+                  <div key={q.id} className="flex gap-2 rounded-lg bg-muted p-2 text-xs">
+                    <span className="font-mono">{i + 1}.</span>
+                    <div className="flex-1"><div className="font-medium">{q.text}</div><div className="text-muted-foreground">✓ {q.options[q.correct]} — {q.explanation}</div></div>
+                    <button aria-label="Remove question" onClick={() => setQs((x) => x.filter((y) => y.id !== q.id))}><Trash2 className="h-3.5 w-3.5 text-destructive" /></button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+        <DialogFooter><Button onClick={save}>Save exam</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const liveStudents = [
+  { id: "STU-1024", name: "Rohan Mehta" }, { id: "STU-1031", name: "Priya Nair" }, { id: "STU-1039", name: "Aditya Roy" },
+  { id: "STU-1041", name: "Kavya Shah" }, { id: "STU-1045", name: "Arjun Das" }, { id: "STU-1052", name: "Vikram Joshi" },
+];
+
+export function LiveMonitor({ examTitle }: { examTitle: string }) {
+  const [open, setOpen] = useState(false);
+  const [flags, setFlags] = useState<Record<string, string>>({});
+  const videoRef = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    let stream: MediaStream | undefined;
+    navigator.mediaDevices?.getUserMedia({ video: true }).then((s) => { stream = s; if (videoRef.current) videoRef.current.srcObject = s; }).catch(() => {});
+    const t = setInterval(() => {
+      const s = liveStudents[Math.floor(Math.random() * liveStudents.length)]!;
+      setFlags((f) => ({ ...f, [s.id]: Math.random() > 0.5 ? "Looking away" : "Face not visible" }));
+    }, 6000);
+    return () => { clearInterval(t); stream?.getTracks().forEach((x) => x.stop()); };
+  }, [open]);
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild><Button size="sm" variant="outline"><Video className="h-4 w-4 text-destructive" />Live monitor</Button></DialogTrigger>
+      <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
+        <DialogHeader><DialogTitle className="flex items-center gap-2"><span className="h-2 w-2 animate-pulse rounded-full bg-destructive" />Live: {examTitle}</DialogTitle>
+          <DialogDescription>Every student's camera stays on during a proctored exam.</DialogDescription></DialogHeader>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+          {liveStudents.map((s, i) => (
+            <div key={s.id} className={`relative aspect-video overflow-hidden rounded-xl border-2 bg-ink ${flags[s.id] ? "border-destructive" : "border-transparent"}`}>
+              {i === 0 ? <video ref={videoRef} autoPlay muted playsInline className="h-full w-full object-cover" />
+                : <div className="grid h-full place-items-center text-3xl font-semibold text-ink-foreground opacity-60">{s.name.split(" ").map((w) => w[0]).join("")}</div>}
+              <div className="absolute left-2 top-2 flex items-center gap-1 rounded bg-background/80 px-1.5 py-0.5 text-[10px] font-medium"><Camera className="h-3 w-3 text-success" />Camera on</div>
+              <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between gap-1"><IdChip id={s.id} />
+                {flags[s.id] && <Badge variant="danger" className="cursor-pointer" onClick={() => setFlags((f) => { const n = { ...f }; delete n[s.id]; return n; })}><AlertTriangle className="mr-1 h-3 w-3" />{flags[s.id]}</Badge>}</div>
+            </div>
+          ))}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

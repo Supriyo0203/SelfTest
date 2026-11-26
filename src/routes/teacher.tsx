@@ -1,16 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { Copy, Check, X, UploadCloud, FileText, Sparkles, Plus, Trophy, ShieldAlert, Camera, CalendarClock } from "lucide-react";
+import { Copy, Check, X, FileText, Sparkles, Trophy, ShieldAlert, Camera, CalendarClock } from "lucide-react";
 import { AppHeader, IdChip, Section } from "@/components/selftest/AppHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { currentTeacher, verificationQueue, materials as seedMaterials, exams, leaderboard, violations, type Material } from "@/lib/mock-data";
 import { toast } from "sonner";
+import { UploadNoteDialog, ExamBuilder, LiveMonitor } from "@/components/selftest/TeacherTools";
+import { FolderOpen, FolderPlus } from "lucide-react";
 
 export const Route = createFileRoute("/teacher")({
   head: () => ({ meta: [
@@ -32,6 +31,12 @@ function Teacher() {
   const [queue, setQueue] = useState(verificationQueue);
   const [notes, setNotes] = useState(seedMaterials);
   const [copied, setCopied] = useState(false);
+  const [folders, setFolders] = useState(() => Array.from(new Set(seedMaterials.map((m) => m.folder ?? "General"))));
+  const [folder, setFolder] = useState("all");
+  const [, refresh] = useState(0);
+  const addFolder = (f: string) => setFolders((x) => x.includes(f) ? x : [...x, f]);
+  const shown = notes.filter((m) => folder === "all" || (m.folder ?? "General") === folder);
+  const topics = Array.from(new Set(notes.map((m) => m.topic).filter(Boolean))) as string[];
 
   const copy = () => {
     navigator.clipboard?.writeText(`Join my SelfTest classroom with Teacher ID ${currentTeacher.id}`);
@@ -67,16 +72,24 @@ function Teacher() {
           </Section>
 
           <Section title="Study vault & permissions" desc="Control exactly what students can do with each note.">
-            <label className="mb-4 flex cursor-pointer flex-col items-center gap-1 rounded-xl border-2 border-dashed p-5 text-center text-sm text-muted-foreground transition hover:border-primary hover:bg-accent">
-              <UploadCloud className="h-6 w-6 text-primary" />Drop a PDF or click to upload
-              <input type="file" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) { setNotes((n) => [{ id: crypto.randomUUID(), title: f.name, subject: currentTeacher.subject, size: `${(f.size / 1e6).toFixed(1)} MB`, available: false, download: false, share: false, antiScreenshot: true, content: "Uploaded note." }, ...n]); toast.success("Uploaded — hidden from students until you mark it Available"); } }} />
-            </label>
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+              <UploadNoteDialog folders={folders} onNewFolder={addFolder} onUpload={(f, topic, fd) => { setNotes((n) => [{ id: crypto.randomUUID(), title: f.name, topic, folder: fd, subject: currentTeacher.subject, size: `${(f.size / 1e6).toFixed(1)} MB`, available: false, download: false, share: false, antiScreenshot: true, content: `Notes on ${topic}.` }, ...n]); setFolder(fd); toast.success(`Uploaded to ${fd} — hidden until you mark it Available`); }} />
+              <Button size="sm" variant="outline" onClick={() => { const f = prompt("New folder name")?.trim(); if (f) { addFolder(f); setFolder(f); } }}><FolderPlus className="h-4 w-4" />New folder</Button>
+            </div>
+            <div className="mb-3 flex flex-wrap gap-1.5">
+              {["all", ...folders].map((f) => (
+                <button key={f} onClick={() => setFolder(f)} className={`flex items-center gap-1 rounded-full border px-3 py-1 text-xs ${folder === f ? "border-primary bg-secondary font-semibold text-primary" : "text-muted-foreground"}`}>
+                  <FolderOpen className="h-3 w-3" />{f === "all" ? "All notes" : f} <span className="font-mono">({f === "all" ? notes.length : notes.filter((m) => (m.folder ?? "General") === f).length})</span>
+                </button>
+              ))}
+            </div>
             <div className="space-y-3">
-              {notes.map((m) => (
+              {shown.length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">This folder is empty.</p>}
+              {shown.map((m) => (
                 <div key={m.id} className="rounded-xl border p-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <FileText className="h-4 w-4 text-primary" />
-                    <span className="flex-1 font-medium">{m.title}</span>
+                    <span className="flex-1 font-medium">{m.title}{m.topic && <span className="ml-2 text-xs font-normal text-muted-foreground">· {m.topic}</span>}</span>
                     <span className="font-mono text-xs text-muted-foreground">{m.size}</span>
                     <Button size="sm" variant="outline" onClick={() => toast.success(`Drafted 10 MCQs from "${m.title}"`, { description: "Open Create New Exam to review them." })}><Sparkles className="h-3.5 w-3.5 text-primary" />Generate quiz with AI</Button>
                   </div>
@@ -94,7 +107,7 @@ function Teacher() {
         </div>
 
         <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-          <Section title="Exam & mock interview hub" action={<div className="flex gap-2"><ViolationLog /><CreateExam /></div>}>
+          <Section title="Exam & mock interview hub" action={<div className="flex flex-wrap gap-2"><LiveMonitor examTitle={exams.find((e) => e.camera)?.title ?? "Proctored exam"} /><ViolationLog /><ExamBuilder topics={topics} onCreated={() => refresh((x) => x + 1)} /></div>}>
             <div className="space-y-2">
               {exams.map((e) => (
                 <div key={e.id} className="flex flex-wrap items-center gap-3 rounded-xl border p-3">
@@ -137,35 +150,6 @@ function ViolationLog() {
             </div>
           ))}
         </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function CreateExam() {
-  const [open, setOpen] = useState(false);
-  const [proctored, setProctored] = useState(true);
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild><Button size="sm"><Plus className="h-4 w-4" />Create new exam</Button></DialogTrigger>
-      <DialogContent>
-        <DialogHeader><DialogTitle>Create new exam</DialogTitle></DialogHeader>
-        <div className="grid gap-3">
-          <div className="space-y-1.5"><Label>Title</Label><Input placeholder="Thermodynamics Quiz" /></div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5"><Label>Type</Label>
-              <Select defaultValue="QUIZ"><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="MOCK">Mock Test</SelectItem><SelectItem value="QUIZ">Quiz</SelectItem><SelectItem value="PIQ">PIQ</SelectItem></SelectContent></Select></div>
-            <div className="space-y-1.5"><Label>Duration (min)</Label><Input type="number" defaultValue={30} /></div>
-            <div className="space-y-1.5"><Label>Marks per correct</Label><Input type="number" defaultValue={4} /></div>
-            <div className="space-y-1.5"><Label>Negative marks</Label><Input type="number" defaultValue={1} step={0.25} /></div>
-          </div>
-          <div className="space-y-1.5"><Label>Schedule</Label><Input type="datetime-local" /></div>
-          <label className="flex items-center justify-between rounded-lg bg-muted p-3 text-sm">
-            <span><span className="font-medium">{proctored ? "Proctored mode" : "Self-practice mode"}</span><br /><span className="text-xs text-muted-foreground">{proctored ? "Camera required, fullscreen locked" : "No camera, start any time"}</span></span>
-            <Switch checked={proctored} onCheckedChange={setProctored} />
-          </label>
-        </div>
-        <DialogFooter><Button onClick={() => { setOpen(false); toast.success("Exam scheduled"); }}>Save & add questions</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   );
