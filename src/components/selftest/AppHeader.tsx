@@ -1,0 +1,52 @@
+import { Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
+
+export function Logo() {
+  return (
+    <Link to="/" className="flex items-center gap-2 font-bold tracking-tight">
+      <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand font-mono text-sm text-primary-foreground">ST</span>
+      <span className="text-lg">SelfTest</span>
+    </Link>
+  );
+}
+
+export function AppHeader({ right }: { right?: ReactNode }) {
+  return (
+    <header className="border-b bg-card">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4">
+        <Logo />
+        <div className="flex items-center gap-3">{right}</div>
+      </div>
+    </header>
+  );
+}
+
+export function IdChip({ id }: { id: string }) {
+  return <span className="rounded-md bg-secondary px-2 py-0.5 font-mono text-xs font-semibold text-secondary-foreground">{id}</span>;
+}
+
+export function Section({ title, desc, action, children }: { title: string; desc?: string; action?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="rounded-2xl border bg-card p-5 shadow-card">
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold">{title}</h2>
+          {desc && <p className="text-sm text-muted-foreground">{desc}</p>}
+        </div>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export function Kpi({ label, value, icon, tone = "default" }: { label: string; value: string | number; icon: ReactNode; tone?: "default" | "success" | "warning" | "danger" }) {
+  const tones = { default: "bg-secondary text-primary", success: "bg-success-soft text-success", warning: "bg-warning-soft text-warning-foreground", danger: "bg-danger-soft text-destructive" };
+  return (
+    <div className="rounded-2xl border bg-card p-4 shadow-card">
+      <div className={`mb-3 grid h-9 w-9 place-items-center rounded-lg ${tones[tone]}`}>{icon}</div>
+      <div className="font-mono text-2xl font-semibold">{value}</div>
+      <div className="text-xs text-muted-foreground">{label}</div>
+    </div>
+  );
+}
