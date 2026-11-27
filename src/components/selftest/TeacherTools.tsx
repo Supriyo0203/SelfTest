@@ -11,7 +11,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { IdChip } from "@/components/selftest/AppHeader";
 import { generateQuestions, addExam, type Difficulty } from "@/lib/quiz-generator";
-import type { ExamType, Question } from "@/lib/mock-data";
+import { updateExam, type Exam, type ExamType, type Question } from "@/lib/mock-data";
+import { ScanText, KeyRound, Paperclip, Pencil, Copy as CopyIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import { toast } from "sonner";
 
 export function UploadNoteDialog({ folders, onUpload, onNewFolder }: { folders: string[]; onUpload: (f: File, topic: string, folder: string) => void; onNewFolder: (name: string) => void }) {
@@ -54,19 +56,23 @@ export function UploadNoteDialog({ folders, onUpload, onNewFolder }: { folders: 
 
 const blank = (): Question => ({ id: crypto.randomUUID(), topic: "", text: "", options: ["", "", "", ""], correct: 0, explanation: "" });
 
-export function ExamBuilder({ topics, onCreated }: { topics: string[]; onCreated: () => void }) {
+const toLocal = (iso: string) => { const d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+
+export function ExamBuilder({ topics, onCreated, initial, mode = "new" }: { topics: string[]; onCreated: () => void; initial?: Exam; mode?: "new" | "edit" | "reuse" }) {
   const [open, setOpen] = useState(false);
-  const [title, setTitle] = useState("");
-  const [type, setType] = useState<ExamType>("QUIZ");
-  const [duration, setDuration] = useState(30);
-  const [marks, setMarks] = useState(4);
-  const [negative, setNegative] = useState(1);
-  const [when, setWhen] = useState("");
-  const [proctored, setProctored] = useState(true);
+  const [title, setTitle] = useState(initial ? (mode === "reuse" ? `${initial.title} (new)` : initial.title) : "");
+  const [type, setType] = useState<ExamType>(initial?.type ?? "QUIZ");
+  const [duration, setDuration] = useState(initial?.duration ?? 30);
+  const [marks, setMarks] = useState(initial?.marks ?? 4);
+  const [negative, setNegative] = useState(initial?.negative ?? 1);
+  const [when, setWhen] = useState(initial && mode === "edit" ? toLocal(initial.scheduledAt) : "");
+  const [proctored, setProctored] = useState(initial?.camera ?? true);
+  const [joinWindow, setJoinWindow] = useState(initial?.joinWindow ?? 10);
+  const [reviewDays, setReviewDays] = useState(initial?.reviewDays ?? 7);
   const [topic, setTopic] = useState(topics[0] ?? "");
   const [level, setLevel] = useState<Difficulty | "mixed">("medium");
   const [count, setCount] = useState(10);
-  const [qs, setQs] = useState<Question[]>([]);
+  const [qs, setQs] = useState<Question[]>(initial ? initial.questions.map((q) => ({ ...q, id: mode === "reuse" ? crypto.randomUUID() : q.id })) : []);
   const [draft, setDraft] = useState<Question>(blank());
 
   const aiGen = () => { setQs((q) => [...q, ...generateQuestions(topic, level, count)]); toast.success(`AI drafted ${count} ${level} questions on ${topic}`); };
@@ -82,15 +88,21 @@ export function ExamBuilder({ topics, onCreated }: { topics: string[]; onCreated
   const save = () => {
     if (!title.trim()) { toast.error("Give the exam a title"); return; }
     if (!qs.length) { toast.error("Add at least one question"); return; }
-    addExam({ title, type, duration, marks, negative, scheduledAt: when ? new Date(when).toISOString() : new Date().toISOString(), selfPractice: !proctored, camera: proctored, questions: qs });
-    toast.success(`"${title}" saved with ${qs.length} questions`); setOpen(false); setQs([]); setTitle(""); onCreated();
+    if (!when) { toast.error("Set the exam date and time"); return; }
+    const data = { title, type, duration, marks, negative, scheduledAt: new Date(when).toISOString(), selfPractice: !proctored, camera: proctored, questions: qs, joinWindow, reviewDays };
+    if (mode === "edit" && initial) updateExam(initial.id, data); else addExam(data);
+    toast.success(`"${title}" ${mode === "edit" ? "updated" : "saved"} with ${qs.length} questions`); setOpen(false);
+    if (mode !== "edit") { setQs([]); setTitle(""); }
+    onCreated();
   };
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild><Button size="sm"><Plus className="h-4 w-4" />Create new exam</Button></DialogTrigger>
+      <DialogTrigger asChild>{mode === "edit" ? <Button size="sm" variant="ghost" aria-label="Edit exam"><Pencil className="h-4 w-4" /></Button>
+        : mode === "reuse" ? <Button size="sm" variant="ghost" aria-label="Reuse exam"><CopyIcon className="h-4 w-4" /></Button>
+        : <Button size="sm"><Plus className="h-4 w-4" />Create new exam</Button>}</DialogTrigger>
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
-        <DialogHeader><DialogTitle>Create new exam</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>{mode === "edit" ? "Edit exam" : mode === "reuse" ? "Reuse exam for a new date" : "Create new exam"}</DialogTitle></DialogHeader>
         <div className="grid gap-3">
           <div className="space-y-1.5"><Label>Title</Label><Input placeholder="Thermodynamics Quiz" value={title} onChange={(e) => setTitle(e.target.value)} /></div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -101,15 +113,23 @@ export function ExamBuilder({ topics, onCreated }: { topics: string[]; onCreated
             <div className="space-y-1.5"><Label>− Marks</Label><Input type="number" step={0.25} value={negative} onChange={(e) => setNegative(+e.target.value)} /></div>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5"><Label>Schedule</Label><Input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} /></div>
+            <div className="space-y-1.5"><Label>Date & start time</Label><Input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} /></div>
             <label className="flex items-center justify-between rounded-lg bg-muted p-3 text-sm">
               <span><span className="font-medium">{proctored ? "Proctored (camera on)" : "Self-practice"}</span></span>
               <Switch checked={proctored} onCheckedChange={setProctored} />
             </label>
           </div>
 
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5"><Label>Last time to join (minutes after start)</Label><Input type="number" min={0} value={joinWindow} onChange={(e) => setJoinWindow(Math.max(0, +e.target.value))} />
+              <p className="text-xs text-muted-foreground">After this, students can't enter the exam.</p></div>
+            <div className="space-y-1.5"><Label>Students can see the paper for (days)</Label><Input type="number" min={0} value={reviewDays} onChange={(e) => setReviewDays(Math.max(0, +e.target.value))} />
+              <p className="text-xs text-muted-foreground">Counted from when the exam ends.</p></div>
+          </div>
+
           <Tabs defaultValue="ai" className="mt-2">
-            <TabsList className="grid w-full grid-cols-2"><TabsTrigger value="ai"><Sparkles className="mr-1 h-4 w-4" />Generate with AI</TabsTrigger><TabsTrigger value="own">Write my own</TabsTrigger></TabsList>
+            <TabsList className="grid w-full grid-cols-3"><TabsTrigger value="ai"><Sparkles className="mr-1 h-4 w-4" />Generate with AI</TabsTrigger><TabsTrigger value="own">Write my own</TabsTrigger><TabsTrigger value="paper"><ScanText className="mr-1 h-4 w-4" />From paper</TabsTrigger></TabsList>
+            <TabsContent value="paper" className="pt-2"><PaperImport onQuestions={(q) => setQs((x) => [...x, ...q])} topic={topic} /></TabsContent>
             <TabsContent value="ai" className="space-y-3 pt-2">
               <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-1.5"><Label>Topic</Label><Input list="teacher-topics" value={topic} onChange={(e) => setTopic(e.target.value)} />
@@ -133,6 +153,9 @@ export function ExamBuilder({ topics, onCreated }: { topics: string[]; onCreated
               </div>
               <p className="text-xs text-muted-foreground">Select the circle next to the right answer.</p>
               <Textarea placeholder="Solution / explanation" value={draft.explanation} onChange={(e) => setDraft({ ...draft, explanation: e.target.value })} />
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs"><Paperclip className="h-3.5 w-3.5" />{draft.explanationFile ? draft.explanationFile.name : "Add diagram photo or document to the solution"}
+                <input type="file" accept="image/*,.pdf,.doc,.docx" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) setDraft({ ...draft, explanationFile: { name: f.name, url: URL.createObjectURL(f), kind: f.type.startsWith("image/") ? "image" : "document", sizeMB: f.size / 1e6 } }); }} /></label>
+              {draft.explanationFile?.kind === "image" && <img src={draft.explanationFile.url} alt="Solution diagram" className="max-h-32 rounded-md border" />}
               <div className="flex gap-2"><Button variant="outline" onClick={aiSolve}><Wand2 className="h-4 w-4 text-primary" />Write solution with AI</Button><Button onClick={addOwn}><Plus className="h-4 w-4" />Add question</Button></div>
             </TabsContent>
           </Tabs>
@@ -144,7 +167,7 @@ export function ExamBuilder({ topics, onCreated }: { topics: string[]; onCreated
                 {qs.map((q, i) => (
                   <div key={q.id} className="flex gap-2 rounded-lg bg-muted p-2 text-xs">
                     <span className="font-mono">{i + 1}.</span>
-                    <div className="flex-1"><div className="font-medium">{q.text}</div><div className="text-muted-foreground">✓ {q.options[q.correct]} — {q.explanation}</div></div>
+                    <div className="flex-1"><div className="font-medium">{q.text}</div><div className="text-muted-foreground">✓ {q.options[q.correct]} — {q.explanation}</div>{q.explanationFile && <div className="mt-1 inline-flex items-center gap-1 text-primary"><Paperclip className="h-3 w-3" />{q.explanationFile.name}</div>}</div>
                     <button aria-label="Remove question" onClick={() => setQs((x) => x.filter((y) => y.id !== q.id))}><Trash2 className="h-3.5 w-3.5 text-destructive" /></button>
                   </div>
                 ))}
@@ -198,3 +221,32 @@ export function LiveMonitor({ examTitle }: { examTitle: string }) {
     </Dialog>
   );
 }
+
+function PaperImport({ onQuestions, topic }: { onQuestions: (q: Question[]) => void; topic: string }) {
+  const [provider, setProvider] = useState("gemini");
+  const [key, setKey] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const convert = () => {
+    if (!key.trim()) { toast.error("Paste your AI key first"); return; }
+    if (!file) { toast.error("Upload the handwritten or PYQ paper"); return; }
+    setBusy(true);
+    setTimeout(() => { setBusy(false); onQuestions(generateQuestions(topic || "Previous year paper", "mixed", 5)); toast.success(`Read "${file.name}" — 5 questions added (demo)`, { description: "Check them below, then schedule the exam." }); }, 1200);
+  };
+  return (
+    <div className="space-y-3 rounded-xl border border-dashed p-3">
+      <p className="text-sm">Turn a handwritten paper or previous-year paper (PYQ) into exam questions using your own AI.</p>
+      <div className="grid gap-3 sm:grid-cols-[160px_1fr]">
+        <div className="space-y-1.5"><Label>Your AI</Label>
+          <Select value={provider} onValueChange={setProvider}><SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent><SelectItem value="gemini">Google Gemini</SelectItem><SelectItem value="openai">ChatGPT (OpenAI)</SelectItem><SelectItem value="claude">Claude</SelectItem></SelectContent></Select></div>
+        <div className="space-y-1.5"><Label>API key</Label>
+          <div className="relative"><KeyRound className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" /><Input type="password" className="pl-9" placeholder="Paste your key" value={key} onChange={(e) => setKey(e.target.value)} /></div></div>
+      </div>
+      <label className="flex cursor-pointer items-center gap-2 rounded-lg bg-muted p-3 text-sm"><UploadCloud className="h-4 w-4" />{file ? file.name : "Upload photo or PDF of the paper"}
+        <input type="file" accept="image/*,.pdf" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
+      <Button variant="hero" className="w-full" disabled={busy} onClick={convert}><ScanText className="h-4 w-4" />{busy ? "Reading paper…" : "Convert to exam questions"}</Button>
+    </div>
+  );
+}
+export type { ReactNode };
