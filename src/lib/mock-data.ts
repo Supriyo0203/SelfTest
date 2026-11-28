@@ -30,7 +30,7 @@ export const verificationQueue = [
 
 export type Material = {
   id: string; title: string; subject: string; size: string;
-  topic?: string; folder?: string;
+  topic?: string; folder?: string; file?: Attachment;
   available: boolean; download: boolean; share: boolean; antiScreenshot: boolean;
   content: string;
 };
@@ -113,7 +113,8 @@ export function scoreExam(exam: Exam, answers: Record<string, number | undefined
 
 export function updateExam(id: string, patch: Partial<Exam>) {
   const i = exams.findIndex((e) => e.id === id);
-  if (i >= 0) exams[i] = { ...exams[i]!, ...patch };
+  const exam = exams[i];
+  if (exam) exams[i] = { ...exam, ...patch };
 }
 export function removeExam(id: string) {
   const i = exams.findIndex((e) => e.id === id);
@@ -126,7 +127,8 @@ export function canJoinExam(exam: Exam, now: Date) {
   const start = new Date(exam.scheduledAt).getTime();
   const t = now.getTime();
   if (t < start) return "not-started" as const;
-  const limit = start + (exam.joinWindow ?? exam.duration) * 60000;
+  const limit = start + Math.min(exam.joinWindow ?? exam.duration, exam.duration) * 60000;
+  if (t >= start + exam.duration * 60000) return "closed" as const;
   return t <= limit ? ("open" as const) : ("closed" as const);
 }
 
@@ -158,7 +160,7 @@ export const people: Record<string, Person> = {
   "STU-1056": { id: "STU-1056", name: "Isha Kapoor", email: "isha.k@example.com", phone: "+91 90070 21056", address: "60 Howrah Maidan, Howrah 711101", school: "Class 12 · St. Thomas" },
 };
 
-export type StorageItem = { id: string; owner: string; kind: "Note" | "Exam history" | "Doubt file" | "Answer diagram"; name: string; sizeMB: number; date: string };
+export type StorageItem = { id: string; owner: string; kind: "Note" | "Exam paper" | "Exam history" | "Doubt file" | "Answer diagram"; name: string; sizeMB: number; date: string };
 export const storageItems: StorageItem[] = [
   { id: "s1", owner: "TCH-1001", kind: "Note", name: "Newton's Laws — Complete Notes", sizeMB: 2.4, date: "2026-10-02" },
   { id: "s2", owner: "TCH-1001", kind: "Note", name: "Work, Energy & Power", sizeMB: 1.8, date: "2026-10-09" },

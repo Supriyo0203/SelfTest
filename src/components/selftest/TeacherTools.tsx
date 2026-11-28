@@ -12,11 +12,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { IdChip } from "@/components/selftest/AppHeader";
 import { generateQuestions, addExam, type Difficulty } from "@/lib/quiz-generator";
 import { updateExam, type Exam, type ExamType, type Question } from "@/lib/mock-data";
-import { ScanText, KeyRound, Paperclip, Pencil, Copy as CopyIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { ScanText, Paperclip, Pencil, Copy as CopyIcon } from "lucide-react";
+import { checkStorage } from "@/lib/community-store";
+import { validateExamSettings } from "@/lib/platform-rules";
 import { toast } from "sonner";
 
-export function UploadNoteDialog({ folders, onUpload, onNewFolder }: { folders: string[]; onUpload: (f: File, topic: string, folder: string) => void; onNewFolder: (name: string) => void }) {
+export function UploadNoteDialog({ folders, onUpload, onNewFolder }: { folders: string[]; onUpload: (f: File, topic: string, folder: string) => boolean; onNewFolder: (name: string) => void }) {
   const [open, setOpen] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [topic, setTopic] = useState("");
@@ -28,7 +29,7 @@ export function UploadNoteDialog({ folders, onUpload, onNewFolder }: { folders: 
     let f = folder;
     if (newFolder.trim()) { f = newFolder.trim(); onNewFolder(f); }
     if (!f) { toast.error("Choose or create a folder"); return; }
-    onUpload(file, topic.trim(), f); setOpen(false); setFile(null); setTopic(""); setNewFolder("");
+    if (!onUpload(file, topic.trim(), f)) return; setOpen(false); setFile(null); setTopic(""); setNewFolder("");
   };
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -72,10 +73,12 @@ export function ExamBuilder({ topics, onCreated, initial, mode = "new" }: { topi
   const [topic, setTopic] = useState(topics[0] ?? "");
   const [level, setLevel] = useState<Difficulty | "mixed">("medium");
   const [count, setCount] = useState(10);
-  const [qs, setQs] = useState<Question[]>(initial ? initial.questions.map((q) => ({ ...q, id: mode === "reuse" ? crypto.randomUUID() : q.id })) : []);
-  const [draft, setDraft] = useState<Question>(blank());
+  const [qs, setQs] = useState<Question[]>(() => initial ? initial.questions.map((q) => ({ ...q, id: mode === "reuse" ? crypto.randomUUID() : q.id, options: [...q.options] })) : []);
+  const [draft, setDraft] = useState<Question>(blank);
+  const [tab, setTab] = useState("own");
+  const [editingId, setEditingId] = useState<string | null>(null);
 
-  const aiGen = () => { setQs((q) => [...q, ...generateQuestions(topic, level, count)]); toast.success(`AI drafted ${count} ${level} questions on ${topic}`); };
+  const aiGen = () => { setQs((q) => [...q, ...generateQuestions(topic, level, count)]); toast.success(`Added ${count} sample questions`, { description: "Real AI generation is not connected yet." }); };
   const aiSolve = () => {
     if (!draft.text.trim()) { toast.error("Write the question first"); return; }
     const ans = draft.options[draft.correct] || "the marked option";
@@ -83,13 +86,21 @@ export function ExamBuilder({ topics, onCreated, initial, mode = "new" }: { topi
   };
   const addOwn = () => {
     if (!draft.text.trim() || draft.options.some((o) => !o.trim())) { toast.error("Fill the question and all 4 options"); return; }
-    setQs((q) => [...q, { ...draft, topic: draft.topic || topic || "General" }]); setDraft(blank()); toast.success("Question added");
+    const question = { ...draft, topic: draft.topic || topic || "General" };
+    setQs((q) => editingId ? q.map((x) => x.id === editingId ? question : x) : [...q, question]); setDraft(blank()); setEditingId(null); toast.success(editingId ? "Question updated" : "Question added");
   };
   const save = () => {
     if (!title.trim()) { toast.error("Give the exam a title"); return; }
     if (!qs.length) { toast.error("Add at least one question"); return; }
     if (!when) { toast.error("Set the exam date and time"); return; }
-    const data = { title, type, duration, marks, negative, scheduledAt: new Date(when).toISOString(), selfPractice: !proctored, camera: proctored, questions: qs, joinWindow, reviewDays };
+    const scheduled = new Date(when);
+    if (!Number.isFinite(scheduled.getTime())) { toast.error("Choose a valid date and time"); return; }
+    const data = { title: title.trim(), type, duration, marks, negative, scheduledAt: scheduled.toISOString(), selfPractice: !proctored, camera: proctored, questions: qs, joinWindow, reviewDays };
+    const error = validateExamSettings(data);
+    if (error) { toast.error(error); return; }
+    const bytes = JSON.stringify(data).length / 1e6 + qs.reduce((sum, q) => sum + (q.explanationFile?.sizeMB ?? 0), 0);
+    const oldBytes = mode === "edit" && initial ? JSON.stringify(initial).length / 1e6 + initial.questions.reduce((sum, q) => sum + (q.explanationFile?.sizeMB ?? 0), 0) : 0;
+    if (!checkStorage(Math.max(0, bytes - oldBytes))) { toast.error("Storage limit reached. Contact admin."); return; }
     if (mode === "edit" && initial) updateExam(initial.id, data); else addExam(data);
     toast.success(`"${title}" ${mode === "edit" ? "updated" : "saved"} with ${qs.length} questions`); setOpen(false);
     if (mode !== "edit") { setQs([]); setTitle(""); }
@@ -97,9 +108,18 @@ export function ExamBuilder({ topics, onCreated, initial, mode = "new" }: { topi
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{mode === "edit" ? <Button size="sm" variant="ghost" aria-label="Edit exam"><Pencil className="h-4 w-4" /></Button>
-        : mode === "reuse" ? <Button size="sm" variant="ghost" aria-label="Reuse exam"><CopyIcon className="h-4 w-4" /></Button>
+    <Dialog open={open} onOpenChange={(next) => {
+      if (next && initial) {
+        setTitle(mode === "reuse" ? `${initial.title} (new)` : initial.title); setType(initial.type); setDuration(initial.duration);
+        setMarks(initial.marks); setNegative(initial.negative); setWhen(mode === "edit" ? toLocal(initial.scheduledAt) : "");
+        setProctored(initial.camera); setJoinWindow(initial.joinWindow ?? 10); setReviewDays(initial.reviewDays ?? 7);
+        setQs(initial.questions.map((q) => ({ ...q, id: mode === "reuse" ? crypto.randomUUID() : q.id, options: [...q.options] })));
+        setDraft(blank()); setEditingId(null);
+      }
+      setOpen(next);
+    }}>
+      <DialogTrigger asChild>{mode === "edit" ? <Button size="sm" variant="ghost" aria-label="Edit exam" title="Edit exam"><Pencil className="h-4 w-4" /></Button>
+        : mode === "reuse" ? <Button size="sm" variant="ghost" aria-label="Reuse exam" title="Reuse for a new exam"><CopyIcon className="h-4 w-4" /></Button>
         : <Button size="sm"><Plus className="h-4 w-4" />Create new exam</Button>}</DialogTrigger>
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
         <DialogHeader><DialogTitle>{mode === "edit" ? "Edit exam" : mode === "reuse" ? "Reuse exam for a new date" : "Create new exam"}</DialogTitle></DialogHeader>
@@ -127,9 +147,9 @@ export function ExamBuilder({ topics, onCreated, initial, mode = "new" }: { topi
               <p className="text-xs text-muted-foreground">Counted from when the exam ends.</p></div>
           </div>
 
-          <Tabs defaultValue="ai" className="mt-2">
-            <TabsList className="grid w-full grid-cols-3"><TabsTrigger value="ai"><Sparkles className="mr-1 h-4 w-4" />Generate with AI</TabsTrigger><TabsTrigger value="own">Write my own</TabsTrigger><TabsTrigger value="paper"><ScanText className="mr-1 h-4 w-4" />From paper</TabsTrigger></TabsList>
-            <TabsContent value="paper" className="pt-2"><PaperImport onQuestions={(q) => setQs((x) => [...x, ...q])} topic={topic} /></TabsContent>
+          <Tabs value={tab} onValueChange={setTab} className="mt-2">
+            <TabsList className="grid h-auto w-full grid-cols-3"><TabsTrigger value="ai"><Sparkles className="mr-1 h-4 w-4" />AI questions</TabsTrigger><TabsTrigger value="own">Write my own</TabsTrigger><TabsTrigger value="paper"><ScanText className="mr-1 h-4 w-4" />From paper</TabsTrigger></TabsList>
+            <TabsContent value="paper" className="pt-2"><PaperImport /></TabsContent>
             <TabsContent value="ai" className="space-y-3 pt-2">
               <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-1.5"><Label>Topic</Label><Input list="teacher-topics" value={topic} onChange={(e) => setTopic(e.target.value)} />
@@ -139,7 +159,7 @@ export function ExamBuilder({ topics, onCreated, initial, mode = "new" }: { topi
                     <SelectContent><SelectItem value="easy">Easy</SelectItem><SelectItem value="medium">Medium</SelectItem><SelectItem value="hard">Hard</SelectItem><SelectItem value="mixed">Mixed</SelectItem></SelectContent></Select></div>
                 <div className="space-y-1.5"><Label>Questions</Label><Input type="number" min={1} max={50} value={count} onChange={(e) => setCount(Math.max(1, Math.min(50, +e.target.value)))} /></div>
               </div>
-              <Button variant="hero" className="w-full" onClick={aiGen}><Sparkles className="h-4 w-4" />Generate questions with solutions</Button>
+              <Button variant="hero" className="w-full" onClick={aiGen}><Sparkles className="h-4 w-4" />Add sample questions</Button>
             </TabsContent>
             <TabsContent value="own" className="space-y-2 pt-2">
               <Textarea placeholder="Write your question" value={draft.text} onChange={(e) => setDraft({ ...draft, text: e.target.value })} />
@@ -156,7 +176,7 @@ export function ExamBuilder({ topics, onCreated, initial, mode = "new" }: { topi
               <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs"><Paperclip className="h-3.5 w-3.5" />{draft.explanationFile ? draft.explanationFile.name : "Add diagram photo or document to the solution"}
                 <input type="file" accept="image/*,.pdf,.doc,.docx" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) setDraft({ ...draft, explanationFile: { name: f.name, url: URL.createObjectURL(f), kind: f.type.startsWith("image/") ? "image" : "document", sizeMB: f.size / 1e6 } }); }} /></label>
               {draft.explanationFile?.kind === "image" && <img src={draft.explanationFile.url} alt="Solution diagram" className="max-h-32 rounded-md border" />}
-              <div className="flex gap-2"><Button variant="outline" onClick={aiSolve}><Wand2 className="h-4 w-4 text-primary" />Write solution with AI</Button><Button onClick={addOwn}><Plus className="h-4 w-4" />Add question</Button></div>
+              <div className="flex gap-2"><Button variant="outline" onClick={aiSolve}><Wand2 className="h-4 w-4 text-primary" />Write solution with AI</Button><Button onClick={addOwn}><Plus className="h-4 w-4" />{editingId ? "Update question" : "Add question"}</Button></div>
             </TabsContent>
           </Tabs>
 
@@ -168,7 +188,8 @@ export function ExamBuilder({ topics, onCreated, initial, mode = "new" }: { topi
                   <div key={q.id} className="flex gap-2 rounded-lg bg-muted p-2 text-xs">
                     <span className="font-mono">{i + 1}.</span>
                     <div className="flex-1"><div className="font-medium">{q.text}</div><div className="text-muted-foreground">✓ {q.options[q.correct]} — {q.explanation}</div>{q.explanationFile && <div className="mt-1 inline-flex items-center gap-1 text-primary"><Paperclip className="h-3 w-3" />{q.explanationFile.name}</div>}</div>
-                    <button aria-label="Remove question" onClick={() => setQs((x) => x.filter((y) => y.id !== q.id))}><Trash2 className="h-3.5 w-3.5 text-destructive" /></button>
+                    <Button size="sm" variant="ghost" aria-label={`Edit question ${i + 1}`} title="Edit question" onClick={() => { setDraft({ ...q, options: [...q.options] }); setEditingId(q.id); setTab("own"); }}><Pencil className="h-3.5 w-3.5" /></Button>
+                    <Button size="sm" variant="ghost" aria-label={`Remove question ${i + 1}`} title="Remove question" onClick={() => setQs((x) => x.filter((y) => y.id !== q.id))}><Trash2 className="h-3.5 w-3.5 text-destructive" /></Button>
                   </div>
                 ))}
               </div>
@@ -195,7 +216,8 @@ export function LiveMonitor({ examTitle }: { examTitle: string }) {
     let stream: MediaStream | undefined;
     navigator.mediaDevices?.getUserMedia({ video: true }).then((s) => { stream = s; if (videoRef.current) videoRef.current.srcObject = s; }).catch(() => {});
     const t = setInterval(() => {
-      const s = liveStudents[Math.floor(Math.random() * liveStudents.length)]!;
+      const s = liveStudents[Math.floor(Math.random() * liveStudents.length)];
+      if (!s) return;
       setFlags((f) => ({ ...f, [s.id]: Math.random() > 0.5 ? "Looking away" : "Face not visible" }));
     }, 6000);
     return () => { clearInterval(t); stream?.getTracks().forEach((x) => x.stop()); };
@@ -222,31 +244,18 @@ export function LiveMonitor({ examTitle }: { examTitle: string }) {
   );
 }
 
-function PaperImport({ onQuestions, topic }: { onQuestions: (q: Question[]) => void; topic: string }) {
+function PaperImport() {
   const [provider, setProvider] = useState("gemini");
-  const [key, setKey] = useState("");
   const [file, setFile] = useState<File | null>(null);
-  const [busy, setBusy] = useState(false);
-  const convert = () => {
-    if (!key.trim()) { toast.error("Paste your AI key first"); return; }
-    if (!file) { toast.error("Upload the handwritten or PYQ paper"); return; }
-    setBusy(true);
-    setTimeout(() => { setBusy(false); onQuestions(generateQuestions(topic || "Previous year paper", "mixed", 5)); toast.success(`Read "${file.name}" — 5 questions added (demo)`, { description: "Check them below, then schedule the exam." }); }, 1200);
-  };
   return (
-    <div className="space-y-3 rounded-xl border border-dashed p-3">
-      <p className="text-sm">Turn a handwritten paper or previous-year paper (PYQ) into exam questions using your own AI.</p>
-      <div className="grid gap-3 sm:grid-cols-[160px_1fr]">
-        <div className="space-y-1.5"><Label>Your AI</Label>
-          <Select value={provider} onValueChange={setProvider}><SelectTrigger><SelectValue /></SelectTrigger>
-            <SelectContent><SelectItem value="gemini">Google Gemini</SelectItem><SelectItem value="openai">ChatGPT (OpenAI)</SelectItem><SelectItem value="claude">Claude</SelectItem></SelectContent></Select></div>
-        <div className="space-y-1.5"><Label>API key</Label>
-          <div className="relative"><KeyRound className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" /><Input type="password" className="pl-9" placeholder="Paste your key" value={key} onChange={(e) => setKey(e.target.value)} /></div></div>
-      </div>
-      <label className="flex cursor-pointer items-center gap-2 rounded-lg bg-muted p-3 text-sm"><UploadCloud className="h-4 w-4" />{file ? file.name : "Upload photo or PDF of the paper"}
-        <input type="file" accept="image/*,.pdf" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
-      <Button variant="hero" className="w-full" disabled={busy} onClick={convert}><ScanText className="h-4 w-4" />{busy ? "Reading paper…" : "Convert to exam questions"}</Button>
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2"><Label>Paper conversion AI</Label><Badge variant="warning">Not connected</Badge></div>
+      <Select value={provider} onValueChange={setProvider}><SelectTrigger><SelectValue /></SelectTrigger>
+        <SelectContent><SelectItem value="gemini">Google Gemini</SelectItem><SelectItem value="openai">OpenAI</SelectItem><SelectItem value="lovable">Lovable AI</SelectItem></SelectContent></Select>
+      <p className="text-xs text-muted-foreground">Your AI must be connected before conversion. A premium chat subscription does not include API access. No keys are collected in this preview.</p>
+      <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed p-4 text-sm"><UploadCloud className="h-4 w-4 shrink-0" /><span className="min-w-0 break-all">{file ? file.name : "Upload handwritten / PYQ photo or PDF"}</span>
+        <input aria-label="Handwritten or PYQ paper" type="file" accept="image/*,.pdf" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
+      <Button variant="outline" className="w-full" disabled><ScanText className="h-4 w-4" />Connect AI to convert this paper</Button>
     </div>
   );
 }
-export type { ReactNode };
