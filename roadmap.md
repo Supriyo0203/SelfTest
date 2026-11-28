@@ -6,3 +6,14 @@
 - [ ] Step 4: Connect real AI + save exams (needs Lovable Cloud)
 - [ ] Step 5: Save submissions, violations, live ranks
 - [ ] Step 6: 1-on-1 mock interview room
+
+## Requested classroom controls
+- [ ] Exam edit/reuse, early start, paper viewing days, date/time and last-join limit
+- [ ] Solution photo/document attachments and paper-import section; remove note-level AI quiz button
+- [ ] Delete notes and inspect student/teacher details
+- [ ] Announcement boards with audience-specific comments and notifications
+- [ ] Doubt questions/files, admin upload limit, four-day expiry and pre-expiry reminder
+- [ ] Shared storage inventory, size filters, quota enforcement and deletion
+- [ ] Real email delivery (blocked: no verified sender domain)
+- [ ] Real handwritten/PYQ AI conversion (blocked: provider choice and API connection)
+- [ ] Persistent multi-user operation (requires replacing the existing sample-account workflow with verified accounts)
