@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { Users, GraduationCap, Clock, Radio, AlertTriangle, Search, Check, Ban, Trash2 } from "lucide-react";
+import { Users, GraduationCap, Clock, Radio, AlertTriangle, Search, Check, Ban, Trash2, Eye } from "lucide-react";
+import { AnnouncementBoard, StorageManager, PersonDialog, useDoubtExpiry } from "@/components/selftest/Community";
 import { AppHeader, IdChip, Kpi, Section } from "@/components/selftest/AppHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,8 @@ function Admin() {
   const [q, setQ] = useState("");
   const [role, setRole] = useState("all");
   const [status, setStatus] = useState("all");
+  const [person, setPerson] = useState<string | null>(null);
+  useDoubtExpiry();
   const [kpi, setKpi] = useState<null | "teachers" | "students" | "pending" | "live" | "alerts">(null);
   const rows = useMemo(() => list.filter((u) =>
     (role === "all" || u.role === role) && (status === "all" || u.status === status) &&
@@ -65,11 +68,12 @@ function Admin() {
               {rows.map((u) => (
                 <TableRow key={u.id}>
                   <TableCell><IdChip id={u.id} /></TableCell>
-                  <TableCell className="font-medium">{u.name}</TableCell>
+                  <TableCell className="font-medium"><button className="underline-offset-2 hover:underline" onClick={() => setPerson(u.id)}>{u.name}</button></TableCell>
                   <TableCell className="capitalize">{u.role}</TableCell>
                   <TableCell><Badge variant={statusBadge[u.status]} className="capitalize">{u.status}</Badge></TableCell>
                   <TableCell className="font-mono text-xs text-muted-foreground">{u.joined}</TableCell>
                   <TableCell className="space-x-1 text-right">
+                    <Button size="sm" variant="ghost" aria-label="View details" onClick={() => setPerson(u.id)}><Eye className="h-4 w-4" /></Button>
                     <Button size="sm" variant="ghost" aria-label="Approve" onClick={() => set(u.id, "active")}><Check className="h-4 w-4 text-success" /></Button>
                     <Button size="sm" variant="ghost" aria-label="Suspend" onClick={() => set(u.id, "suspended")}><Ban className="h-4 w-4 text-warning-foreground" /></Button>
                     <Button size="sm" variant="ghost" aria-label="Delete" onClick={() => { setList((l) => l.filter((x) => x.id !== u.id)); toast(`${u.id} deleted`); }}><Trash2 className="h-4 w-4 text-destructive" /></Button>
@@ -80,7 +84,10 @@ function Admin() {
             </TableBody>
           </Table>
         </Section>
+        <StorageManager />
+        <AnnouncementBoard me={{ id: "ADMIN", name: "Platform Admin", role: "admin" }} canPost desc="Your posts notify every teacher. Teachers can comment." />
       </main>
+      <PersonDialog id={person} onClose={() => setPerson(null)} />
     </div>
   );
 }

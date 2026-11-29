@@ -21,3 +21,14 @@ describe("doubts", () => {
     expect(t.remindAt.toISOString()).toBe("2026-11-30T00:00:00.000Z");
   });
 });
+
+import { validateExamSettings, hasStorageRoom, isAllowedDoubtFile, canCommentOnAnnouncement, matchesStorageSize } from "./platform-rules";
+describe("platform rules", () => {
+  it("rejects a join window longer than the exam", () => expect(validateExamSettings({ ...base, joinWindow: 61 })).not.toBeNull());
+  it("blocks uploads above the max storage limit", () => expect(hasStorageRoom(99, 2, 100)).toBe(false));
+  it("allows a doubt file exactly at the admin limit", () => expect(isAllowedDoubtFile(5e6, 5)).toBe(true));
+  it("rejects a doubt file above the admin limit", () => expect(isAllowedDoubtFile(5e6 + 1, 5)).toBe(false));
+  it("teachers comment on admin announcements", () => expect(canCommentOnAnnouncement("teacher", "admin")).toBe(true));
+  it("students comment on teacher announcements only", () => expect(canCommentOnAnnouncement("student", "admin")).toBe(false));
+  it("filters items less than 5 MB", () => expect(matchesStorageSize(5, "less", 5)).toBe(false));
+});

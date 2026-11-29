@@ -8,7 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
-import { currentStudent, materials, exams, performance, weakTopics, type Material } from "@/lib/mock-data";
+import { currentStudent, exams, performance, weakTopics, canJoinExam, canViewPaper, type Material } from "@/lib/mock-data";
+import { useCommunity } from "@/lib/community-store";
+import { AnnouncementBoard, StudentDoubts, useDoubtExpiry } from "@/components/selftest/Community";
 import { toast } from "sonner";
 import { QuizMaker } from "@/components/selftest/QuizMaker";
 
@@ -28,6 +30,9 @@ function Student() {
   const [open, setOpen] = useState<Material | null>(null);
   const [teachers, setTeachers] = useState(currentStudent.teachers);
   const approved = teachers.filter((t) => t.status === "approved");
+  const { notes: materials, attempts } = useCommunity();
+  useDoubtExpiry();
+  const now = new Date();
 
   return (
     <div className="min-h-screen">
@@ -44,7 +49,8 @@ function Student() {
           <Section title="Scheduled & practice exams">
             <div className="space-y-3">
               {exams.map((e) => {
-                const open = e.selfPractice || new Date(e.scheduledAt) <= new Date();
+                const join = canJoinExam(e, now);
+                const done = attempts.some((a) => a.examId === e.id && a.student === currentStudent.id);
                 return (
                   <div key={e.id} className="rounded-xl border p-4">
                     <div className="flex flex-wrap items-center gap-2">
@@ -58,9 +64,12 @@ function Student() {
                       <span>+{e.marks} / −{e.negative} per question</span>
                     </div>
                     <div className="mt-3">
-                      {open
+                      {done ? (canViewPaper(e, now)
+                          ? <Button asChild variant="outline" size="sm"><Link to="/exam/$examId" params={{ examId: e.id }}><FileText className="h-4 w-4" />View paper & answers</Link></Button>
+                          : <Button size="sm" variant="outline" disabled><Lock className="h-4 w-4" />Paper viewing time ended</Button>)
+                        : join === "open"
                         ? <Button asChild variant="hero" size="sm"><Link to="/exam/$examId" params={{ examId: e.id }}><Play className="h-4 w-4" />Start Safe-Mode exam</Link></Button>
-                        : <Button size="sm" variant="outline" disabled><Lock className="h-4 w-4" />Opens at scheduled time</Button>}
+                        : <Button size="sm" variant="outline" disabled><Lock className="h-4 w-4" />{join === "closed" ? "Joining time is over" : "Opens at scheduled time"}</Button>}
                     </div>
                   </div>
                 );
@@ -100,6 +109,10 @@ function Student() {
             ))}
           </div>
         </Section>
+        <div className="grid gap-6 lg:grid-cols-2">
+          <AnnouncementBoard me={{ id: currentStudent.id, name: currentStudent.name, role: "student" }} canPost={false} teacherIds={approved.map((t) => t.id)} desc="Updates from your teachers. You can comment." />
+          <StudentDoubts me={{ id: currentStudent.id, name: currentStudent.name, role: "student" }} teachers={approved} />
+        </div>
       </main>
       <NoteReader note={open} studentId={currentStudent.id} onClose={() => setOpen(null)} />
     </div>
