@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Megaphone, MessageCircle, Send, Paperclip, Trash2, Mail, Bell, HardDrive, FileText, Image as ImageIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -8,22 +8,29 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Section, IdChip } from "@/components/selftest/AppHeader";
-import { useCommunity, postAnnouncement, addComment, askDoubt, replyDoubt, deleteDoubt, doubtStatus, setDoubtMax, setStorageLimit, type Announcement } from "@/lib/community-store";
-import { people, storageItems as seedStorage, DOUBT_LIFETIME_DAYS, type Attachment } from "@/lib/mock-data";
+import { useCommunity, postAnnouncement, addComment, askDoubt, replyDoubt, doubtStatus, setDoubtMax, setStorageLimit, storageInventory, deleteStorageItem, processDoubtExpiry } from "@/lib/community-store";
+import { people, DOUBT_LIFETIME_DAYS, type Attachment } from "@/lib/mock-data";
+import { canCommentOnAnnouncement, matchesStorageSize } from "@/lib/platform-rules";
+
+export function useDoubtExpiry() {
+  useEffect(() => { processDoubtExpiry(); const t = setInterval(() => processDoubtExpiry(), 60000); return () => clearInterval(t); }, []);
+}
 import { toast } from "sonner";
 
 type Me = { id: string; name: string; role: "admin" | "teacher" | "student" };
 const ago = (iso: string) => new Date(iso).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 
-export function AnnouncementBoard({ me, canPost, canComment, desc }: { me: Me; canPost: boolean; canComment: (a: Announcement) => boolean; desc: string }) {
-  const { announcements } = useCommunity();
+export function AnnouncementBoard({ me, canPost, desc, teacherIds = [] }: { me: Me; canPost: boolean; desc: string; teacherIds?: string[] }) {
+  const { announcements: all } = useCommunity();
+  const announcements = all.filter((a) => me.role === "admin" ? a.role === "admin" : me.role === "teacher" ? a.role === "admin" || a.by === me.id : a.role === "teacher" && teacherIds.includes(a.by));
+  const canComment = (a: (typeof all)[number]) => canCommentOnAnnouncement(me.role, a.role);
   const [text, setText] = useState("");
   const [reply, setReply] = useState<Record<string, string>>({});
   const post = () => {
     if (!text.trim() || me.role === "student") return;
     const n = postAnnouncement({ by: me.id, name: me.name, role: me.role, text: text.trim() });
     setText("");
-    toast.success("Announcement posted", { description: me.role === "teacher" ? `Email sent to ${n} students (demo)` : `Notification sent to ${n} teachers (demo)` });
+    toast.success("Announcement posted", { description: me.role === "teacher" ? `${n} students will be emailed once email sending is connected` : `${n} teachers notified in their dashboard` });
   };
   return (
     <Section title="Announcements" desc={desc}>
@@ -34,6 +41,7 @@ export function AnnouncementBoard({ me, canPost, canComment, desc }: { me: Me; c
         </div>
       )}
       <div className="space-y-3">
+        {announcements.length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">No announcements yet.</p>}
         {announcements.map((a) => (
           <div key={a.id} className="rounded-xl border p-3">
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -68,8 +76,8 @@ function FileChip({ f }: { f: Attachment }) {
 }
 
 function DeleteTimer({ createdAt }: { createdAt: string }) {
-  const s = doubtStatus({ createdAt } as never);
-  return <span className="text-xs text-muted-foreground">Auto-deletes in {s.hoursLeft} h{s.reminderSent && <span className="ml-1 inline-flex items-center gap-0.5 text-warning-foreground"><Mail className="h-3 w-3" />reminder emailed</span>}</span>;
+  const s = doubtStatus({ createdAt });
+  return <span className="text-xs text-muted-foreground">Auto-deletes in {s.hoursLeft} h{s.reminderDue && <span className="ml-1 inline-flex items-center gap-0.5 text-warning-foreground"><Mail className="h-3 w-3" />reminder due</span>}</span>;
 }
 
 export function StudentDoubts({ me, teachers }: { me: Me; teachers: { id: string; name: string }[] }) {
@@ -80,20 +88,21 @@ export function StudentDoubts({ me, teachers }: { me: Me; teachers: { id: string
   const send = () => {
     if (!text.trim() && !file) { toast.error("Write your doubt or attach a file"); return; }
     if (file && file.size / 1e6 > doubtMaxMB) { toast.error(`File is too big — max ${doubtMaxMB} MB`); return; }
-    askDoubt({ student: me.id, studentName: me.name, teacher, text: text.trim(),
+    const err = askDoubt({ student: me.id, studentName: me.name, teacher, text: text.trim(),
       ...(file ? { file: { name: file.name, url: URL.createObjectURL(file), kind: file.type.startsWith("image/") ? "image" as const : "document" as const, sizeMB: file.size / 1e6 } } : {}) });
+    if (err) { toast.error(err); return; }
     setText(""); setFile(null); toast.success("Doubt sent to your teacher");
   };
   const mine = doubts.filter((d) => d.student === me.id);
   return (
-    <Section title="Doubt solving" desc={`Ask your teacher. Photos or documents up to ${doubtMaxMB} MB. Doubts delete themselves after ${DOUBT_LIFETIME_DAYS} days — you get an email reminder a day before.`}>
+    <Section title="Doubt solving" desc={`Ask your teacher. Photos or documents up to ${doubtMaxMB} MB. Doubts delete themselves after ${DOUBT_LIFETIME_DAYS} days, with a reminder a day before.`}>
       <div className="space-y-2">
         <Select value={teacher} onValueChange={setTeacher}><SelectTrigger className="w-full sm:w-64"><SelectValue placeholder="Choose teacher" /></SelectTrigger>
           <SelectContent>{teachers.map((t) => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent></Select>
         <Textarea placeholder="Type your doubt…" value={text} onChange={(e) => setText(e.target.value)} />
         <div className="flex flex-wrap items-center gap-2">
           <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs"><Paperclip className="h-3.5 w-3.5" />{file ? file.name : "Attach photo / document"}
-            <input type="file" accept="image/*,.pdf,.doc,.docx" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
+            <input aria-label="Doubt attachment" type="file" accept="image/*,.pdf,.doc,.docx" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
           <Button size="sm" onClick={send}><Send className="h-4 w-4" />Send doubt</Button>
         </div>
       </div>
@@ -155,44 +164,39 @@ export function PersonDialog({ id, onClose, extra }: { id: string | null; onClos
   );
 }
 
-const sizeFilters = [
-  { v: "all", label: "All sizes", ok: () => true },
-  { v: "lt5", label: "Less than 5 MB", ok: (n: number) => n < 5 },
-  { v: "5to10", label: "5 – 10 MB", ok: (n: number) => n >= 5 && n <= 10 },
-  { v: "gt10", label: "More than 10 MB", ok: (n: number) => n > 10 },
-];
-
 export function StorageManager() {
-  const { storageLimitMB, doubtMaxMB } = useCommunity();
-  const [items, setItems] = useState(seedStorage);
-  const [size, setSize] = useState("all");
+  const st = useCommunity();
+  const [cmp, setCmp] = useState<"all" | "less" | "more">("all");
+  const [mb, setMb] = useState(5);
   const [kind, setKind] = useState("all");
+  const items = storageInventory(st);
   const used = items.reduce((a, b) => a + b.sizeMB, 0);
-  const pct = Math.min(100, (used / storageLimitMB) * 100);
-  const f = sizeFilters.find((x) => x.v === size)!;
-  const rows = items.filter((i) => f.ok(i.sizeMB) && (kind === "all" || i.kind === kind)).sort((a, b) => b.sizeMB - a.sizeMB);
+  const pct = Math.min(100, (used / st.storageLimitMB) * 100);
+  const rows = items.filter((i) => matchesStorageSize(i.sizeMB, cmp, mb) && (kind === "all" || i.kind === kind)).sort((a, b) => b.sizeMB - a.sizeMB);
   return (
-    <Section title="Storage control" desc="Everything that takes space — notes, exam history, doubt files. Biggest first.">
+    <Section title="Storage control" desc="Notes, exam papers, exam history, answer diagrams and doubt files. Biggest first.">
       <div className="mb-4 grid gap-3 sm:grid-cols-3">
-        <div className="rounded-xl border p-3 sm:col-span-1">
+        <div className="rounded-xl border p-3">
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground"><HardDrive className="h-3.5 w-3.5" />Used</div>
-          <div className="font-mono text-xl font-semibold">{used.toFixed(1)} / {storageLimitMB} MB</div>
+          <div className="font-mono text-xl font-semibold">{used.toFixed(1)} / {st.storageLimitMB} MB</div>
           <div className="mt-2 h-2 rounded-full bg-muted"><div className={`h-2 rounded-full ${pct > 85 ? "bg-destructive" : "bg-primary"}`} style={{ width: `${pct}%` }} /></div>
         </div>
-        <div className="space-y-1.5 rounded-xl border p-3"><Label className="text-xs">Max total storage (MB)</Label><Input type="number" min={1} value={storageLimitMB} onChange={(e) => setStorageLimit(Math.max(1, +e.target.value))} /></div>
-        <div className="space-y-1.5 rounded-xl border p-3"><Label className="text-xs">Max doubt file size (MB)</Label><Input type="number" min={1} value={doubtMaxMB} onChange={(e) => setDoubtMax(Math.max(1, +e.target.value))} /></div>
+        <div className="space-y-1.5 rounded-xl border p-3"><Label className="text-xs">Max total storage (MB)</Label><Input type="number" min={1} value={st.storageLimitMB} onChange={(e) => setStorageLimit(+e.target.value)} /></div>
+        <div className="space-y-1.5 rounded-xl border p-3"><Label className="text-xs">Max doubt file size (MB)</Label><Input type="number" min={1} value={st.doubtMaxMB} onChange={(e) => setDoubtMax(+e.target.value)} /></div>
       </div>
-      <div className="mb-3 flex flex-wrap gap-2">
-        <Select value={size} onValueChange={setSize}><SelectTrigger className="w-44"><SelectValue /></SelectTrigger><SelectContent>{sizeFilters.map((s) => <SelectItem key={s.v} value={s.v}>{s.label}</SelectItem>)}</SelectContent></Select>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <Select value={cmp} onValueChange={(v) => setCmp(v as typeof cmp)}><SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+          <SelectContent><SelectItem value="all">All sizes</SelectItem><SelectItem value="less">Less than</SelectItem><SelectItem value="more">More than</SelectItem></SelectContent></Select>
+        {cmp !== "all" && <div className="flex items-center gap-1"><Input aria-label="Size in MB" type="number" min={0} className="w-24" value={mb} onChange={(e) => setMb(Math.max(0, +e.target.value))} /><span className="text-sm">MB</span></div>}
         <Select value={kind} onValueChange={setKind}><SelectTrigger className="w-44"><SelectValue /></SelectTrigger><SelectContent>
-          {["all", "Note", "Exam history", "Doubt file", "Answer diagram"].map((k) => <SelectItem key={k} value={k}>{k === "all" ? "All types" : k}</SelectItem>)}</SelectContent></Select>
+          {["all", "Note", "Exam paper", "Exam history", "Doubt file", "Answer diagram"].map((k) => <SelectItem key={k} value={k}>{k === "all" ? "All types" : k}</SelectItem>)}</SelectContent></Select>
       </div>
       <div className="space-y-2">
         {rows.map((i) => (
           <div key={i.id} className="flex flex-wrap items-center gap-3 rounded-xl border p-3 text-sm">
             <Badge variant="outline">{i.kind}</Badge><span className="min-w-40 flex-1 font-medium">{i.name}</span><IdChip id={i.owner} />
-            <span className={`font-mono text-xs ${i.sizeMB > 10 ? "font-semibold text-destructive" : "text-muted-foreground"}`}>{i.sizeMB.toFixed(1)} MB</span>
-            <Button size="sm" variant="ghost" aria-label={`Delete ${i.name}`} onClick={() => { setItems((x) => x.filter((y) => y.id !== i.id)); toast(`Deleted ${i.name}`); }}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+            <span className={`font-mono text-xs ${i.sizeMB > 10 ? "font-semibold text-destructive" : "text-muted-foreground"}`}>{i.sizeMB < 0.1 ? "<0.1" : i.sizeMB.toFixed(1)} MB</span>
+            <Button size="sm" variant="ghost" aria-label={`Delete ${i.name}`} onClick={() => { if (confirm(`Delete "${i.name}"?`)) { deleteStorageItem(i.id); toast(`Deleted ${i.name}`); } }}><Trash2 className="h-4 w-4 text-destructive" /></Button>
           </div>
         ))}
         {rows.length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">Nothing matches this filter.</p>}

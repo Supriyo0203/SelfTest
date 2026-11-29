@@ -1,12 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { Copy, Check, X, FileText, Sparkles, Trophy, ShieldAlert, Camera, CalendarClock } from "lucide-react";
+import { Copy, Check, X, FileText, Trophy, ShieldAlert, Camera, CalendarClock, Trash2, Eye, Play, Clock3 } from "lucide-react";
 import { AppHeader, IdChip, Section } from "@/components/selftest/AppHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { currentTeacher, verificationQueue, materials as seedMaterials, exams, leaderboard, violations, type Material } from "@/lib/mock-data";
+import { currentTeacher, verificationQueue, exams, leaderboard, violations, updateExam, type Material } from "@/lib/mock-data";
+import { useCommunity, addNote, deleteNote, toggleNote, deleteStorageItem, refreshExams } from "@/lib/community-store";
+import { AnnouncementBoard, TeacherDoubts, PersonDialog, useDoubtExpiry } from "@/components/selftest/Community";
 import { toast } from "sonner";
 import { UploadNoteDialog, ExamBuilder, LiveMonitor } from "@/components/selftest/TeacherTools";
 import { FolderOpen, FolderPlus } from "lucide-react";
@@ -29,11 +31,13 @@ const perms: { key: keyof Pick<Material, "available" | "download" | "share" | "a
 
 function Teacher() {
   const [queue, setQueue] = useState(verificationQueue);
-  const [notes, setNotes] = useState(seedMaterials);
+  const { notes } = useCommunity();
+  useDoubtExpiry();
   const [copied, setCopied] = useState(false);
-  const [folders, setFolders] = useState(() => Array.from(new Set(seedMaterials.map((m) => m.folder ?? "General"))));
+  const [person, setPerson] = useState<string | null>(null);
+  const [folders, setFolders] = useState(() => Array.from(new Set(notes.map((m) => m.folder ?? "General"))));
   const [folder, setFolder] = useState("all");
-  const [, refresh] = useState(0);
+  const refresh = refreshExams;
   const addFolder = (f: string) => setFolders((x) => x.includes(f) ? x : [...x, f]);
   const shown = notes.filter((m) => folder === "all" || (m.folder ?? "General") === folder);
   const topics = Array.from(new Set(notes.map((m) => m.topic).filter(Boolean))) as string[];
@@ -43,7 +47,7 @@ function Teacher() {
     setCopied(true); toast.success("Invite copied"); setTimeout(() => setCopied(false), 1500);
   };
   const decide = (id: string, ok: boolean) => { setQueue((q) => q.filter((s) => s.id !== id)); toast[ok ? "success" : "info"](`${id} ${ok ? "approved" : "rejected"}`); };
-  const toggle = (id: string, key: (typeof perms)[number]["key"]) => setNotes((n) => n.map((m) => m.id === id ? { ...m, [key]: !m[key] } : m));
+  const toggle = (id: string, key: (typeof perms)[number]["key"]) => toggleNote(id, key);
 
   return (
     <div className="min-h-screen">
@@ -62,7 +66,8 @@ function Teacher() {
             <div className="space-y-2">
               {queue.map((s) => (
                 <div key={s.id} className="flex items-center gap-3 rounded-xl border p-3">
-                  <div className="flex-1"><div className="font-medium">{s.name}</div><div className="flex items-center gap-2 text-xs text-muted-foreground"><IdChip id={s.id} />{s.requested}</div></div>
+                  <div className="flex-1"><button className="font-medium underline-offset-2 hover:underline" onClick={() => setPerson(s.id)}>{s.name}</button><div className="flex items-center gap-2 text-xs text-muted-foreground"><IdChip id={s.id} />{s.requested}</div></div>
+                  <Button size="sm" variant="ghost" aria-label={`View ${s.name} details`} onClick={() => setPerson(s.id)}><Eye className="h-4 w-4" /></Button>
                   <Button size="sm" variant="success" onClick={() => decide(s.id, true)}><Check className="h-4 w-4" />Approve</Button>
                   <Button size="sm" variant="softDanger" aria-label="Reject" onClick={() => decide(s.id, false)}><X className="h-4 w-4" /></Button>
                 </div>
@@ -73,7 +78,7 @@ function Teacher() {
 
           <Section title="Study vault & permissions" desc="Control exactly what students can do with each note.">
             <div className="mb-4 flex flex-wrap items-center gap-2">
-              <UploadNoteDialog folders={folders} onNewFolder={addFolder} onUpload={(f, topic, fd) => { setNotes((n) => [{ id: crypto.randomUUID(), title: f.name, topic, folder: fd, subject: currentTeacher.subject, size: `${(f.size / 1e6).toFixed(1)} MB`, available: false, download: false, share: false, antiScreenshot: true, content: `Notes on ${topic}.` }, ...n]); setFolder(fd); toast.success(`Uploaded to ${fd} — hidden until you mark it Available`); }} />
+              <UploadNoteDialog folders={folders} onNewFolder={addFolder} onUpload={(f, topic, fd) => { const ok = addNote({ id: crypto.randomUUID(), title: f.name, topic, folder: fd, subject: currentTeacher.subject, size: `${(f.size / 1e6).toFixed(1)} MB`, file: { name: f.name, url: URL.createObjectURL(f), kind: f.type.startsWith("image/") ? "image" : "document", sizeMB: f.size / 1e6 }, available: false, download: false, share: false, antiScreenshot: true, content: `Notes on ${topic}.` }); if (!ok) { toast.error("Storage limit reached. Contact admin."); return false; } setFolder(fd); toast.success(`Uploaded to ${fd} — hidden until you mark it Available`); return true; }} />
               <Button size="sm" variant="outline" onClick={() => { const f = prompt("New folder name")?.trim(); if (f) { addFolder(f); setFolder(f); } }}><FolderPlus className="h-4 w-4" />New folder</Button>
             </div>
             <div className="mb-3 flex flex-wrap gap-1.5">
@@ -91,7 +96,7 @@ function Teacher() {
                     <FileText className="h-4 w-4 text-primary" />
                     <span className="flex-1 font-medium">{m.title}{m.topic && <span className="ml-2 text-xs font-normal text-muted-foreground">· {m.topic}</span>}</span>
                     <span className="font-mono text-xs text-muted-foreground">{m.size}</span>
-                    <Button size="sm" variant="outline" onClick={() => toast.success(`Drafted 10 MCQs from "${m.title}"`, { description: "Open Create New Exam to review them." })}><Sparkles className="h-3.5 w-3.5 text-primary" />Generate quiz with AI</Button>
+                    <Button size="sm" variant="ghost" aria-label={`Delete ${m.title}`} onClick={() => { if (confirm(`Delete "${m.title}"?`)) { deleteNote(m.id); toast(`Deleted ${m.title}`); } }}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                   </div>
                   <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                     {perms.map((p) => (
@@ -107,7 +112,7 @@ function Teacher() {
         </div>
 
         <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-          <Section title="Exam & mock interview hub" action={<div className="flex flex-wrap gap-2"><LiveMonitor examTitle={exams.find((e) => e.camera)?.title ?? "Proctored exam"} /><ViolationLog /><ExamBuilder topics={topics} onCreated={() => refresh((x) => x + 1)} /></div>}>
+          <Section title="Exam & mock interview hub" action={<div className="flex flex-wrap gap-2"><LiveMonitor examTitle={exams.find((e) => e.camera)?.title ?? "Proctored exam"} /><ViolationLog /><ExamBuilder topics={topics} onCreated={refresh} /></div>}>
             <div className="space-y-2">
               {exams.map((e) => (
                 <div key={e.id} className="flex flex-wrap items-center gap-3 rounded-xl border p-3">
@@ -115,6 +120,13 @@ function Teacher() {
                   <div className="flex-1 min-w-40"><div className="font-medium">{e.title}</div>
                     <div className="flex items-center gap-1 text-xs text-muted-foreground"><CalendarClock className="h-3 w-3" />{new Date(e.scheduledAt).toLocaleString()} · {e.duration} min · +{e.marks}/−{e.negative}</div></div>
                   {e.camera ? <Badge variant="warning"><Camera className="mr-1 h-3 w-3" />Proctored</Badge> : <Badge variant="success">Self-practice</Badge>}
+                  <div className="flex w-full flex-wrap items-center gap-x-3 text-xs text-muted-foreground"><span className="flex items-center gap-1"><Clock3 className="h-3 w-3" />Join until +{e.joinWindow ?? e.duration} min</span><span>Paper visible {e.reviewDays ?? "∞"} days after</span></div>
+                  <div className="ml-auto flex gap-1">
+                    {new Date(e.scheduledAt) > new Date() && <Button size="sm" variant="outline" onClick={() => { if (confirm(`Start "${e.title}" now instead of the scheduled time?`)) { updateExam(e.id, { scheduledAt: new Date().toISOString() }); refresh(); toast.success("Exam started now"); } }}><Play className="h-3.5 w-3.5" />Start now</Button>}
+                    <ExamBuilder key={`edit-${e.id}`} topics={topics} initial={e} mode="edit" onCreated={refresh} />
+                    <ExamBuilder key={`reuse-${e.id}`} topics={topics} initial={e} mode="reuse" onCreated={refresh} />
+                    <Button size="sm" variant="ghost" aria-label="Delete exam" title="Delete exam" onClick={() => { if (confirm(`Delete "${e.title}" and its results?`)) { deleteStorageItem(`exam:${e.id}`); toast("Exam deleted"); } }}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -131,7 +143,12 @@ function Teacher() {
             </ol>
           </Section>
         </div>
+        <div className="grid gap-6 lg:grid-cols-2">
+          <AnnouncementBoard me={{ id: currentTeacher.id, name: currentTeacher.name, role: "teacher" }} canPost desc="Your posts go to your students. You can comment on admin announcements." />
+          <TeacherDoubts teacherId={currentTeacher.id} />
+        </div>
       </main>
+      <PersonDialog id={person} onClose={() => setPerson(null)} />
     </div>
   );
 }

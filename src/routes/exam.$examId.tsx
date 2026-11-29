@@ -3,7 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, Camera, CheckCircle2, XCircle, Flag, Eraser, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { exams, scoreExam, leaderboard, type Exam } from "@/lib/mock-data";
+import { exams, scoreExam, leaderboard, canJoinExam, canViewPaper, currentStudent, type Exam } from "@/lib/mock-data";
+import { useCommunity, saveAttempt } from "@/lib/community-store";
 
 export const Route = createFileRoute("/exam/$examId")({
   loader: ({ params }) => {
@@ -30,13 +31,24 @@ function ExamPage() {
   const [violations, setViolations] = useState(0);
   const [forfeit, setForfeit] = useState(false);
   const streamRef = useRef<MediaStream | null>(null);
+  const { attempts } = useCommunity();
+  const previous = attempts.find((a) => a.examId === exam.id && a.student === currentStudent.id);
+  const answersRef = useRef(answers); answersRef.current = answers;
+  const violationsRef = useRef(violations); violationsRef.current = violations;
 
   const finish = useCallback((forfeited = false) => {
     setForfeit(forfeited);
+    saveAttempt({ examId: exam.id, student: currentStudent.id, answers: answersRef.current, violations: violationsRef.current, forfeit: forfeited });
     streamRef.current?.getTracks().forEach((t) => t.stop());
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     setPhase("done");
-  }, []);
+  }, [exam.id]);
+
+  if (phase !== "done" && previous) {
+    if (!canViewPaper(exam, new Date())) return <Blocked text="The teacher's paper viewing time has ended." />;
+    return <Result exam={exam} answers={previous.answers} violations={previous.violations} forfeit={previous.forfeit} />;
+  }
+  if (phase === "check" && canJoinExam(exam, new Date()) !== "open") return <Blocked text={canJoinExam(exam, new Date()) === "closed" ? "The last time to join this exam has passed." : "This exam has not started yet."} />;
 
   if (phase === "check") return <PreCheck exam={exam} streamRef={streamRef} onStart={() => { document.documentElement.requestFullscreen?.().catch(() => {}); setPhase("live"); }} />;
   if (phase === "live") return <Live exam={exam} answers={answers} setAnswers={setAnswers} violations={violations} setViolations={setViolations} stream={streamRef.current} onFinish={finish} />;
@@ -195,7 +207,8 @@ function Result({ exam, answers, violations, forfeit }: { exam: Exam; answers: R
                     </div>;
                   })}
                 </div>
-                <div className="mt-3 rounded-lg bg-secondary p-3 text-sm text-secondary-foreground"><span className="font-semibold">Why: </span>{q.explanation}</div>
+                <div className="mt-3 rounded-lg bg-secondary p-3 text-sm text-secondary-foreground"><span className="font-semibold">Why: </span>{q.explanation}
+                  {q.explanationFile && (q.explanationFile.kind === "image" && q.explanationFile.url ? <img src={q.explanationFile.url} alt={`Solution diagram for question ${i + 1}`} className="mt-3 max-h-64 rounded-md border" /> : <a className="mt-2 block font-medium underline" href={q.explanationFile.url || undefined} target="_blank" rel="noreferrer">Open solution document: {q.explanationFile.name}</a>)}</div>
               </div>
             );
           })}
@@ -204,4 +217,8 @@ function Result({ exam, answers, violations, forfeit }: { exam: Exam; answers: R
       </main>
     </div>
   );
+}
+
+function Blocked({ text }: { text: string }) {
+  return <div className="grid min-h-screen place-items-center bg-hero px-4"><div className="max-w-md rounded-3xl border bg-card p-6 text-center shadow-elegant"><h1 className="text-xl font-bold">Exam unavailable</h1><p className="mt-2 text-sm text-muted-foreground">{text}</p><Button asChild className="mt-5" variant="outline"><Link to="/student">Back to dashboard</Link></Button></div></div>;
 }
