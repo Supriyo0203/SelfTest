@@ -43,20 +43,20 @@ export function AnnouncementBoard({ me, canPost, desc, teacherIds = [] }: { me: 
       <div className="space-y-3">
         {announcements.length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">No announcements yet.</p>}
         {announcements.map((a) => (
-          <div key={a.id} className="rounded-xl border p-3">
+          <div key={a.id} className="card-pop rounded-2xl bg-card p-4">
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <Badge variant={a.role === "admin" ? "warning" : "soft"} className="capitalize">{a.role}</Badge>
               <span className="font-medium text-foreground">{a.name}</span><span>{ago(a.at)}</span>
             </div>
             <p className="mt-2 text-sm">{a.text}</p>
             {a.comments.length > 0 && (
-              <div className="mt-2 space-y-1 border-l-2 pl-3">
-                {a.comments.map((c, i) => <p key={i} className="text-xs"><span className="font-semibold">{c.name}:</span> {c.text}</p>)}
+              <div className="mt-3 space-y-1.5">
+                {a.comments.map((c, i) => <p key={i} className="w-fit max-w-full rounded-2xl rounded-tl-sm bg-muted px-3 py-1.5 text-xs"><span className="font-semibold">{c.name}:</span> {c.text}</p>)}
               </div>
             )}
             {canComment(a) && (
               <div className="mt-2 flex gap-2">
-                <Input className="h-8 text-xs" placeholder="Write a comment…" value={reply[a.id] ?? ""} onChange={(e) => setReply({ ...reply, [a.id]: e.target.value })} />
+                <Input className="h-9 rounded-full text-xs" placeholder="Drop a comment…" value={reply[a.id] ?? ""} onChange={(e) => setReply({ ...reply, [a.id]: e.target.value })} />
                 <Button size="sm" variant="outline" aria-label="Send comment" onClick={() => { const t = reply[a.id]?.trim(); if (!t) return; addComment(a.id, { by: me.id, name: me.name, text: t }); setReply({ ...reply, [a.id]: "" }); }}><MessageCircle className="h-4 w-4" /></Button>
               </div>
             )}
