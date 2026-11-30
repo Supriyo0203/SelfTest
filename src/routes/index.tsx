@@ -117,7 +117,7 @@ function AuthCard() {
             <Field label="Password" type="password" placeholder="Create a password" />
             <div className="space-y-1.5">
               <Label htmlFor="tch">Teacher ID</Label>
-              <Input id="tch" className="font-mono uppercase" placeholder="TCH-1001" value={tch}
+              <Input id="tch" required className="font-mono uppercase" placeholder="TCH-1001" value={tch}
                 onChange={(e) => { setTch(e.target.value); setTchError(""); }} aria-invalid={!!tchError} />
               {tchError ? <p className="text-xs text-destructive">{tchError}</p> : <p className="text-xs text-muted-foreground">Try TCH-1001 in this demo.</p>}
             </div>
@@ -150,7 +150,7 @@ function Field({ label, ...props }: { label: string } & React.ComponentProps<typ
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
-      <Input id={id} {...props} />
+      <Input id={id} required {...props} />
     </div>
   );
 }

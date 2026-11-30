@@ -101,8 +101,10 @@ export function ExamBuilder({ topics, onCreated, initial, mode = "new" }: { topi
     const bytes = JSON.stringify(data).length / 1e6 + qs.reduce((sum, q) => sum + (q.explanationFile?.sizeMB ?? 0), 0);
     const oldBytes = mode === "edit" && initial ? JSON.stringify(initial).length / 1e6 + initial.questions.reduce((sum, q) => sum + (q.explanationFile?.sizeMB ?? 0), 0) : 0;
     if (!checkStorage(Math.max(0, bytes - oldBytes))) { toast.error("Storage limit reached. Contact admin."); return; }
-    if (mode === "edit" && initial) updateExam(initial.id, data); else addExam(data);
-    toast.success(`"${title}" ${mode === "edit" ? "updated" : "saved"} with ${qs.length} questions`); setOpen(false);
+    // An exam that already took place keeps its history; saving an edit creates a new exam entry.
+    const alreadyTaken = mode === "edit" && initial && new Date(initial.scheduledAt) <= new Date();
+    if (mode === "edit" && initial && !alreadyTaken) updateExam(initial.id, data); else addExam(data);
+    toast.success(alreadyTaken ? `"${title}" saved as a new exam — the earlier one stays in history` : `"${title}" ${mode === "edit" ? "updated" : "saved"} with ${qs.length} questions`); setOpen(false);
     if (mode !== "edit") { setQs([]); setTitle(""); }
     onCreated();
   };
