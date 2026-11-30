@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { ShieldCheck, Lock, Sparkles, MonitorCheck, BadgeCheck, Timer } from "lucide-react";
+import { BadgeCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -16,55 +16,59 @@ export const Route = createFileRoute("/")({
       { name: "description", content: "Join your teacher's verified classroom, read protected notes and take proctored safe-mode exams with AI explanations." },
       { property: "og:title", content: "SelfTest — Teacher-Verified Classrooms & Safe-Mode Exams" },
       { property: "og:description", content: "Protected study notes, AI answer rationales and proctored exams in one place." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Landing,
 });
 
-const features = [
-  { icon: BadgeCheck, title: "Teacher-Verified Classrooms", text: "Students join with a TCH ID and get approved by their teacher." },
-  { icon: Lock, title: "Anti-Screenshot Notes", text: "Watermarked, blur-on-leave notes with per-file permissions." },
-  { icon: Sparkles, title: "AI Answer Rationales", text: "Why the right answer is right — and why the others are wrong." },
-  { icon: MonitorCheck, title: "Safe-Mode Exams", text: "Fullscreen, tab-switch logging and optional camera proctoring." },
-];
+const teacher = {
+  name: "Dr. Ananya Rao", id: "TCH-1001", subject: "Physics", experience: "12 years teaching",
+  bio: "I help JEE and NEET students turn tricky mechanics into everyday intuition — small steps, honest practice, no shortcuts.",
+  stats: [{ v: "240+", l: "Students" }, { v: "38", l: "Mock tests" }, { v: "4.9", l: "Rating" }],
+  topics: ["Laws of Motion", "Work & Energy", "Rotational Dynamics", "Optics"],
+};
+
+function TeacherProfile() {
+  return (
+    <section aria-label="Featured teacher" className="mt-10 max-w-xl rounded-3xl border bg-card p-6 shadow-card">
+      <p className="text-xs font-semibold uppercase tracking-widest text-accent-foreground">Meet a teacher</p>
+      <div className="mt-4 flex items-center gap-4">
+        <div className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-primary font-display text-2xl text-primary-foreground">AR</div>
+        <div className="min-w-0">
+          <h2 className="text-2xl font-semibold">{teacher.name}</h2>
+          <p className="text-sm text-muted-foreground">{teacher.subject} · {teacher.experience} · <span className="font-mono">{teacher.id}</span></p>
+        </div>
+        <BadgeCheck className="ml-auto h-6 w-6 shrink-0 text-primary" aria-label="Verified" />
+      </div>
+      <p className="mt-4 text-foreground/80">“{teacher.bio}”</p>
+      <div className="mt-5 grid grid-cols-3 divide-x rounded-2xl bg-secondary text-center">
+        {teacher.stats.map((s) => <div key={s.l} className="py-3"><div className="font-display text-xl font-semibold text-secondary-foreground">{s.v}</div><div className="text-xs text-muted-foreground">{s.l}</div></div>)}
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {teacher.topics.map((t) => <span key={t} className="rounded-full bg-accent px-3 py-1 text-xs font-medium text-accent-foreground">{t}</span>)}
+      </div>
+    </section>
+  );
+}
 
 function Landing() {
   return (
-    <div className="min-h-screen bg-hero">
+    <div className="min-h-screen bg-background">
       <header className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4">
         <Logo />
         <a href="#auth" className="text-sm font-medium text-primary">Sign in</a>
       </header>
       <main className="mx-auto grid max-w-7xl gap-12 px-4 pb-20 pt-10 lg:grid-cols-[1.15fr_1fr] lg:pt-16">
         <div>
-          <span className="inline-flex items-center gap-2 rounded-full border bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
-            <ShieldCheck className="h-3.5 w-3.5 text-success" /> Built for coaching classes & self-learners
-          </span>
-          <h1 className="mt-5 text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-6xl">
-            Teach it. Protect it.<br /><span className="bg-brand bg-clip-text text-transparent">Test it — safely.</span>
+          <h1 className="mt-5 text-4xl font-semibold leading-[1.05] sm:text-6xl">
+            Teach it. Protect it.<br /><em className="text-primary-glow">Test it, fairly.</em>
           </h1>
           <p className="mt-5 max-w-xl text-lg text-muted-foreground">
-            SelfTest gives every teacher a verified classroom, a locked study vault and a distraction-free exam room — so students practise honestly and learn faster.
+            Your class, your notes, your tests — in one calm place where students practise honestly.
           </p>
-          <div className="mt-6 flex items-center gap-4 rounded-2xl border bg-card p-4 shadow-card sm:max-w-md">
-            <div className="grid h-12 w-12 place-items-center rounded-xl bg-ink font-mono text-ink-foreground"><Timer className="h-5 w-5" /></div>
-            <div className="flex-1">
-              <div className="text-xs text-muted-foreground">Physics Full Mock Test #3</div>
-              <div className="font-mono text-lg font-semibold">00:42:17 <span className="text-xs font-normal text-success">● proctored</span></div>
-            </div>
-            <div className="grid grid-cols-5 gap-1">
-              {["bg-success","bg-success","bg-warning","bg-muted","bg-success"].map((c,i)=><span key={i} className={`h-4 w-4 rounded ${c}`} />)}
-            </div>
-          </div>
-          <div className="mt-10 grid gap-4 sm:grid-cols-2">
-            {features.map((f) => (
-              <div key={f.title} className="rounded-2xl border bg-card/80 p-4 backdrop-blur">
-                <f.icon className="h-5 w-5 text-primary" />
-                <div className="mt-2 font-semibold">{f.title}</div>
-                <p className="text-sm text-muted-foreground">{f.text}</p>
-              </div>
-            ))}
-          </div>
+          <TeacherProfile />
         </div>
         <AuthCard />
       </main>

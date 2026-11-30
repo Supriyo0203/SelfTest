@@ -244,14 +244,24 @@ export function LiveMonitor({ examTitle }: { examTitle: string }) {
   );
 }
 
+const paperAIs = [
+  { id: "lovable", name: "Lovable AI (recommended)", note: "Built in — no key needed. Good for most papers." },
+  { id: "gemini", name: "Google Gemini", note: "Strong at reading handwriting and diagrams." },
+  { id: "openai", name: "OpenAI (ChatGPT)", note: "Good for typed and printed question papers." },
+  { id: "claude", name: "Anthropic Claude", note: "Good for long PDFs with many questions." },
+];
+
 function PaperImport() {
-  const [provider, setProvider] = useState("gemini");
+  const [provider, setProvider] = useState("lovable");
   const [file, setFile] = useState<File | null>(null);
+  useEffect(() => { const saved = localStorage.getItem("selftest-paper-ai"); if (saved && paperAIs.some((a) => a.id === saved)) setProvider(saved); }, []);
+  const choose = (v: string) => { setProvider(v); localStorage.setItem("selftest-paper-ai", v); };
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2"><Label>Paper conversion AI</Label><Badge variant="warning">Not connected</Badge></div>
-      <Select value={provider} onValueChange={setProvider}><SelectTrigger><SelectValue /></SelectTrigger>
-        <SelectContent><SelectItem value="gemini">Google Gemini</SelectItem><SelectItem value="openai">OpenAI</SelectItem><SelectItem value="lovable">Lovable AI</SelectItem></SelectContent></Select>
+      <div className="flex flex-wrap items-center justify-between gap-2"><Label>Choose your paper conversion AI</Label><Badge variant="warning">Not connected</Badge></div>
+      <Select value={provider} onValueChange={choose}><SelectTrigger><SelectValue /></SelectTrigger>
+        <SelectContent>{paperAIs.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent></Select>
+      <p className="text-xs text-muted-foreground">{paperAIs.find((a) => a.id === provider)?.note} Your choice is remembered.</p>
       <p className="text-xs text-muted-foreground">Your AI must be connected before conversion. A premium chat subscription does not include API access. No keys are collected in this preview.</p>
       <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed p-4 text-sm"><UploadCloud className="h-4 w-4 shrink-0" /><span className="min-w-0 break-all">{file ? file.name : "Upload handwritten / PYQ photo or PDF"}</span>
         <input aria-label="Handwritten or PYQ paper" type="file" accept="image/*,.pdf" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>

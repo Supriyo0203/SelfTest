@@ -17,3 +17,4 @@
 - [ ] Real email delivery (blocked: no verified sender domain)
 - [ ] Real handwritten/PYQ AI conversion (blocked: provider choice and API connection)
 - [ ] Persistent multi-user operation (requires replacing the existing sample-account workflow with verified accounts)
+- [x] Redesign: human-crafted look, new colour palette, slimmer landing page, teacher profile section
