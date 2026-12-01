@@ -65,7 +65,7 @@ function Teacher() {
           <Section title="Student verification queue" desc="Approve students before they can see anything.">
             <div className="space-y-2">
               {queue.map((s) => (
-                <div key={s.id} className="flex items-center gap-3 rounded-xl border p-3">
+                <div key={s.id} className="flex items-center gap-3 rounded-2xl border-2 p-3 transition hover:border-primary">
                   <div className="flex-1"><button className="font-medium underline-offset-2 hover:underline" onClick={() => setPerson(s.id)}>{s.name}</button><div className="flex items-center gap-2 text-xs text-muted-foreground"><IdChip id={s.id} />{s.requested}</div></div>
                   <Button size="sm" variant="ghost" aria-label={`View ${s.name} details`} onClick={() => setPerson(s.id)}><Eye className="h-4 w-4" /></Button>
                   <Button size="sm" variant="success" onClick={() => decide(s.id, true)}><Check className="h-4 w-4" />Approve</Button>
@@ -91,7 +91,7 @@ function Teacher() {
             <div className="space-y-3">
               {shown.length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">This folder is empty.</p>}
               {shown.map((m) => (
-                <div key={m.id} className="rounded-xl border p-3">
+                <div key={m.id} className="rounded-2xl border-2 bg-muted/40 p-3 transition hover:border-primary">
                   <div className="flex flex-wrap items-center gap-2">
                     <FileText className="h-4 w-4 text-primary" />
                     <span className="flex-1 font-medium">{m.title}{m.topic && <span className="ml-2 text-xs font-normal text-muted-foreground">· {m.topic}</span>}</span>
@@ -115,7 +115,7 @@ function Teacher() {
           <Section title="Exam & mock interview hub" action={<div className="flex flex-wrap gap-2"><LiveMonitor examTitle={exams.find((e) => e.camera)?.title ?? "Proctored exam"} /><ViolationLog /><ExamBuilder topics={topics} onCreated={refresh} /></div>}>
             <div className="space-y-2">
               {exams.map((e) => (
-                <div key={e.id} className="flex flex-wrap items-center gap-3 rounded-xl border p-3">
+                <div key={e.id} className="flex flex-wrap items-center gap-3 rounded-2xl border-2 p-3 transition hover:border-primary">
                   <Badge variant="soft">{typeLabel[e.type]}</Badge>
                   <div className="flex-1 min-w-40"><div className="font-medium">{e.title}</div>
                     <div className="flex items-center gap-1 text-xs text-muted-foreground"><CalendarClock className="h-3 w-3" />{new Date(e.scheduledAt).toLocaleString()} · {e.duration} min · +{e.marks}/−{e.negative}</div></div>
@@ -134,7 +134,7 @@ function Teacher() {
           <Section title="Leaderboard" desc="Latest mock test">
             <ol className="space-y-2">
               {leaderboard.map((s, i) => (
-                <li key={s.id} className="flex items-center gap-3 rounded-xl border p-3">
+                <li key={s.id} className="flex items-center gap-3 rounded-2xl border-2 p-3 transition hover:border-primary">
                   <span className={`grid h-7 w-7 place-items-center rounded-full font-mono text-xs font-semibold ${i === 0 ? "bg-warning text-warning-foreground" : "bg-muted"}`}>{i === 0 ? <Trophy className="h-3.5 w-3.5" /> : i + 1}</span>
                   <span className="flex-1 font-medium">{s.name} <IdChip id={s.id} /></span>
                   <span className="font-mono font-semibold">{s.score}%</span>

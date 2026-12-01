@@ -108,7 +108,7 @@ export function StudentDoubts({ me, teachers }: { me: Me; teachers: { id: string
       </div>
       <div className="mt-4 space-y-2">
         {mine.map((d) => (
-          <div key={d.id} className="rounded-xl border p-3 text-sm">
+          <div key={d.id} className="card-pop rounded-2xl bg-card p-4 text-sm">
             <p>{d.text}</p>{d.file && <FileChip f={d.file} />}
             {d.reply ? <p className="mt-2 rounded-lg bg-success-soft p-2 text-xs"><b>Teacher:</b> {d.reply}</p> : <p className="mt-2 text-xs text-muted-foreground">Waiting for reply…</p>}
             <div className="mt-1"><DeleteTimer createdAt={d.createdAt} /></div>
@@ -128,7 +128,7 @@ export function TeacherDoubts({ teacherId }: { teacherId: string }) {
       <div className="space-y-2">
         {list.length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">No doubts right now.</p>}
         {list.map((d) => (
-          <div key={d.id} className="rounded-xl border p-3 text-sm">
+          <div key={d.id} className="card-pop rounded-2xl bg-card p-4 text-sm">
             <div className="flex items-center gap-2"><IdChip id={d.student} /><span className="font-medium">{d.studentName}</span><span className="ml-auto"><DeleteTimer createdAt={d.createdAt} /></span></div>
             <p className="mt-2">{d.text}</p>{d.file && <FileChip f={d.file} />}
             {d.reply ? <p className="mt-2 rounded-lg bg-success-soft p-2 text-xs"><b>Your reply:</b> {d.reply}</p> : (
