@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { ThemeToggle } from "./ThemeToggle";
 
 export function Logo() {
   return (
@@ -15,7 +16,7 @@ export function AppHeader({ right }: { right?: ReactNode }) {
     <header className="border-b bg-card">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4">
         <Logo />
-        <div className="flex items-center gap-3">{right}</div>
+        <div className="flex items-center gap-3">{right}<ThemeToggle /></div>
       </div>
     </header>
   );

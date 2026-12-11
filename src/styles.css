@@ -135,6 +135,55 @@
   --shadow-elegant: 5px 5px 0 0 color-mix(in oklab, var(--primary) 55%, transparent);
 }
 
+.dark {
+  --background: oklch(0.235 0.018 250);
+  --foreground: oklch(0.915 0.010 250);
+  --card: oklch(0.275 0.020 250);
+  --card-foreground: oklch(0.915 0.010 250);
+  --popover: oklch(0.275 0.020 250);
+  --popover-foreground: oklch(0.915 0.010 250);
+  --primary: oklch(0.72 0.090 195);
+  --primary-foreground: oklch(0.22 0.030 220);
+  --primary-glow: oklch(0.74 0.080 168);
+  --secondary: oklch(0.33 0.035 175);
+  --secondary-foreground: oklch(0.88 0.040 170);
+  --muted: oklch(0.30 0.018 250);
+  --muted-foreground: oklch(0.72 0.018 250);
+  --accent: oklch(0.34 0.035 70);
+  --accent-foreground: oklch(0.88 0.050 75);
+  --destructive: oklch(0.66 0.130 25);
+  --destructive-foreground: oklch(0.20 0.020 25);
+  --success: oklch(0.70 0.100 155);
+  --success-foreground: oklch(0.20 0.020 155);
+  --success-soft: oklch(0.31 0.040 155);
+  --warning: oklch(0.76 0.100 80);
+  --warning-foreground: oklch(0.88 0.080 85);
+  --warning-soft: oklch(0.33 0.045 80);
+  --danger-soft: oklch(0.31 0.045 25);
+  --ink: oklch(0.19 0.016 250);
+  --ink-foreground: oklch(0.90 0.012 200);
+  --border: oklch(0.37 0.018 250);
+  --input: oklch(0.37 0.018 250);
+  --ring: oklch(0.72 0.090 195);
+  --chart-1: oklch(0.72 0.090 195);
+  --chart-2: oklch(0.70 0.100 155);
+  --chart-3: oklch(0.76 0.100 80);
+  --chart-4: oklch(0.66 0.130 25);
+  --chart-5: oklch(0.70 0.070 300);
+  --sidebar: oklch(0.275 0.020 250);
+  --sidebar-foreground: oklch(0.915 0.010 250);
+  --sidebar-primary: oklch(0.72 0.090 195);
+  --sidebar-primary-foreground: oklch(0.22 0.030 220);
+  --sidebar-accent: oklch(0.30 0.018 250);
+  --sidebar-accent-foreground: oklch(0.88 0.040 195);
+  --sidebar-border: oklch(0.37 0.018 250);
+  --sidebar-ring: oklch(0.72 0.090 195);
+  --gradient-hero: radial-gradient(1200px 500px at 80% -10%, color-mix(in oklab, var(--primary) 8%, transparent), transparent 60%);
+  --shadow-card: 3px 3px 0 0 oklch(0 0 0 / 35%);
+  --shadow-elegant: 5px 5px 0 0 color-mix(in oklab, var(--primary) 35%, transparent);
+  color-scheme: dark;
+}
+
 @layer base {
   * {
     border-color: var(--color-border);
@@ -159,6 +208,7 @@
 }
 @utility card-pop {
   border: 2px solid color-mix(in oklab, var(--foreground) 72%, transparent);
+  .dark & { border-color: color-mix(in oklab, var(--foreground) 28%, transparent); }
   box-shadow: var(--shadow-card);
   transition: transform 150ms ease, box-shadow 150ms ease;
   &:hover { transform: translate(-2px, -2px); box-shadow: 5px 5px 0 0 color-mix(in oklab, var(--primary) 55%, transparent); }
