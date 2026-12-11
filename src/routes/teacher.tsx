@@ -55,7 +55,7 @@ function Teacher() {
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-8">
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-ink p-6 text-ink-foreground">
           <div>
-            <p className="text-sm opacity-70">Your Teacher ID · {currentTeacher.subject}</p>
+            <p className="text-sm opacity-90">Your Teacher ID · {currentTeacher.subject}</p>
             <p className="font-mono text-3xl font-semibold tracking-wider">{currentTeacher.id}</p>
           </div>
           <Button variant="hero" onClick={copy}>{copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}Copy & invite link</Button>
