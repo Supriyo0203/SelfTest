@@ -1,3 +1,4 @@
+import { ThemeToggle } from "@/components/selftest/ThemeToggle";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { BadgeCheck } from "lucide-react";
@@ -58,7 +59,7 @@ function Landing() {
     <div className="min-h-screen bg-background">
       <header className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4">
         <Logo />
-        <a href="#auth" className="text-sm font-medium text-primary">Sign in</a>
+        <div className="flex items-center gap-3"><a href="#auth" className="text-sm font-medium text-primary">Sign in</a><ThemeToggle /></div>
       </header>
       <main className="mx-auto grid max-w-7xl gap-12 px-4 pb-20 pt-10 lg:grid-cols-[1.15fr_1fr] lg:pt-16">
         <div>
