@@ -20,6 +20,8 @@ export const Route = createFileRoute("/student")({
     { name: "description", content: "Your classroom notes, scheduled exams and weak-topic radar." },
     { property: "og:title", content: "Student Dashboard — SelfTest" },
     { property: "og:description", content: "Read protected notes and take safe-mode exams." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
   ] }),
   component: Student,
 });

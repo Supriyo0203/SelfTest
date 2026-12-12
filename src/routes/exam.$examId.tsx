@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { exams, scoreExam, leaderboard, canJoinExam, canViewPaper, currentStudent, type Exam } from "@/lib/mock-data";
 import { useCommunity, saveAttempt } from "@/lib/community-store";
+import { ThemeToggle } from "@/components/selftest/ThemeToggle";
 
 export const Route = createFileRoute("/exam/$examId")({
   loader: ({ params }) => {
@@ -18,6 +19,8 @@ export const Route = createFileRoute("/exam/$examId")({
     { property: "og:title", content: "SelfTest Safe-Mode Exam" },
     { property: "og:description", content: "Distraction-free proctored exam room." },
     { name: "robots", content: "noindex" },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
   ] }),
   component: ExamPage,
 });
@@ -69,7 +72,7 @@ function PreCheck({ exam, streamRef, onStart }: { exam: Exam; streamRef: React.M
   return (
     <div className="grid min-h-screen place-items-center bg-hero px-4">
       <div className="w-full max-w-lg rounded-3xl border bg-card p-6 shadow-elegant">
-        <Badge variant="soft">Safe Mode</Badge>
+        <div className="flex items-center justify-between"><Badge variant="soft">Safe Mode</Badge><ThemeToggle /></div>
         <h1 className="mt-3 text-2xl font-bold">{exam.title}</h1>
         <ul className="mt-4 space-y-1.5 text-sm text-muted-foreground">
           <li>• {exam.questions.length} questions · {exam.duration} minutes</li>
@@ -127,6 +130,7 @@ function Live({ exam, answers, setAnswers, violations, setViolations, stream, on
       <header className="flex h-14 items-center justify-between border-b bg-card px-4">
         <span className="font-bold">SelfTest <span className="font-normal text-muted-foreground">· {exam.title}</span></span>
         <div className="flex items-center gap-3">
+          <ThemeToggle />
           <span className={`rounded-lg px-3 py-1 font-mono text-lg font-semibold ${left < 60 ? "bg-danger-soft text-destructive" : "bg-secondary"}`}>{mm}:{ss}</span>
           {stream && <video ref={camRef} autoPlay muted playsInline className="h-9 w-14 rounded-full object-cover ring-2 ring-success" />}
         </div>
@@ -183,7 +187,7 @@ function Result({ exam, answers, violations, forfeit }: { exam: Exam; answers: R
     <div className="min-h-screen bg-hero">
       <main className="mx-auto max-w-4xl space-y-6 px-4 py-10">
         <div className="rounded-3xl border bg-card p-6 shadow-elegant">
-          <Badge variant={forfeit ? "danger" : "success"}>{forfeit ? "Forfeited" : "Submitted"}</Badge>
+          <div className="flex items-center justify-between"><Badge variant={forfeit ? "danger" : "success"}>{forfeit ? "Forfeited" : "Submitted"}</Badge><ThemeToggle /></div>
           <h1 className="mt-2 text-2xl font-bold">{exam.title}</h1>
           <div className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-5">
             {[["Score", `${r.score}/${r.total}`], ["Accuracy", `${r.accuracy}%`], ["Correct", r.correct], ["Wrong", r.wrong], ["Rank", `#${rank}`]].map(([l, v]) => (
@@ -220,5 +224,5 @@ function Result({ exam, answers, violations, forfeit }: { exam: Exam; answers: R
 }
 
 function Blocked({ text }: { text: string }) {
-  return <div className="grid min-h-screen place-items-center bg-hero px-4"><div className="max-w-md rounded-3xl border bg-card p-6 text-center shadow-elegant"><h1 className="text-xl font-bold">Exam unavailable</h1><p className="mt-2 text-sm text-muted-foreground">{text}</p><Button asChild className="mt-5" variant="outline"><Link to="/student">Back to dashboard</Link></Button></div></div>;
+  return <div className="grid min-h-screen place-items-center bg-hero px-4"><div className="max-w-md rounded-3xl border bg-card p-6 text-center shadow-elegant"><div className="mb-3 flex justify-end"><ThemeToggle /></div><h1 className="text-xl font-bold">Exam unavailable</h1><p className="mt-2 text-sm text-muted-foreground">{text}</p><Button asChild className="mt-5" variant="outline"><Link to="/student">Back to dashboard</Link></Button></div></div>;
 }

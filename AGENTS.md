@@ -28,3 +28,5 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+- Keep evening-mode state in the shared ThemeToggle and apply the saved HTML class before paint; this preserves device preferences without changing accounts or exam behavior.

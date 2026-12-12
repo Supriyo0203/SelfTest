@@ -18,6 +18,8 @@ export const Route = createFileRoute("/admin")({
     { name: "description", content: "Platform governance: approve, suspend or remove teachers and students." },
     { property: "og:title", content: "Admin Dashboard — SelfTest" },
     { property: "og:description", content: "Platform KPIs, user management and integrity alerts." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
   ] }),
   component: Admin,
 });
