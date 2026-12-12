@@ -19,6 +19,8 @@ export const Route = createFileRoute("/teacher")({
     { name: "description", content: "Verify students, manage protected notes and schedule safe-mode exams." },
     { property: "og:title", content: "Teacher Dashboard — SelfTest" },
     { property: "og:description", content: "Your verified classroom, study vault and exam hub." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
   ] }),
   component: Teacher,
 });
