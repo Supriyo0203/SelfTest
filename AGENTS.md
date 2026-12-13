@@ -30,3 +30,4 @@ use the editor.
 <!-- LOVABLE:END -->
 
 - Keep evening-mode state in the shared ThemeToggle and apply the saved HTML class before paint; this preserves device preferences without changing accounts or exam behavior.
+- Installability is manifest + icons only (public/manifest.webmanifest), no service worker, so previews never serve stale caches.
