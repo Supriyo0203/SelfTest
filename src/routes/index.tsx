@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Logo } from "@/components/selftest/AppHeader";
 import { users } from "@/lib/mock-data";
 import { toast } from "sonner";
+import { GetTheApp } from "@/components/selftest/GetTheApp";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -27,7 +28,7 @@ export const Route = createFileRoute("/")({
 const teacher = {
   name: "Dr. Ananya Rao", id: "TCH-1001", subject: "Physics", experience: "12 years teaching",
   bio: "I help JEE and NEET students turn tricky mechanics into everyday intuition — small steps, honest practice, no shortcuts.",
-  stats: [{ v: "240+", l: "Students" }, { v: "38", l: "Mock tests" }, { v: "4.9", l: "Rating" }],
+  stats: [{ v: "240+", l: "Students" }, { v: "38", l: "Mock tests" }],
   topics: ["Laws of Motion", "Work & Energy", "Rotational Dynamics", "Optics"],
 };
 
@@ -44,7 +45,7 @@ function TeacherProfile() {
         <BadgeCheck className="ml-auto h-6 w-6 shrink-0 text-primary" aria-label="Verified" />
       </div>
       <p className="mt-4 text-foreground/80">“{teacher.bio}”</p>
-      <div className="mt-5 grid grid-cols-3 divide-x rounded-2xl bg-secondary text-center">
+      <div className="mt-5 grid grid-cols-2 divide-x rounded-2xl bg-secondary text-center">
         {teacher.stats.map((s) => <div key={s.l} className="py-3"><div className="font-display text-xl font-semibold text-secondary-foreground">{s.v}</div><div className="text-xs text-muted-foreground">{s.l}</div></div>)}
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
@@ -70,6 +71,7 @@ function Landing() {
             Your class, your notes, your tests — in one calm place where students practise honestly.
           </p>
           <TeacherProfile />
+          <GetTheApp />
         </div>
         <AuthCard />
       </main>
