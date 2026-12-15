@@ -2,11 +2,11 @@
 
 please make my project according my plan and if you think something add to get better result then please add
 
-This project was built with [Lovable](https://lovable.dev).
+This project was built with (https://lovable.dev).
 
-## Build with Lovable
+## Build 
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/16203545-75e3-470e-b80b-59308028de46).
+Continue developing this project in the (https://lovable.dev/projects/16203545-75e3-470e-b80b-59308028de46).
 
 - **Ship faster**: describe what you want to build and Lovable handles the code.
 - **Stay in sync**: every change made in Lovable is committed straight to this repository.
