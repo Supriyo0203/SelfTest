@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Logo } from "@/components/selftest/AppHeader";
-import { users } from "@/lib/mock-data";
+import { users } from "@/lib/mock-data"
 import { toast } from "sonner";
 import { GetTheApp } from "@/components/selftest/GetTheApp";
 
