@@ -115,7 +115,7 @@ function AuthCard() {
         </TabsContent>
         <TabsContent value="student">
           <form className="mt-4 space-y-3" onSubmit={studentSignup}>
-            <Field label="Full name" placeholder="Rohan Mehta" />
+            <Field label="Full name" placeholder="Supriyo Das" />
             <Field label="Email" type="email" placeholder="you@school.edu" />
             <Field label="Password" type="password" placeholder="Create a password" />
             <div className="space-y-1.5">
