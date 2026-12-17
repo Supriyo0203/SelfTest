@@ -1,7 +1,7 @@
 import { ThemeToggle } from "@/components/selftest/ThemeToggle";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { BadgeCheck, Loader2 } from "lucide-react";
+import { BadgeCheck, Loader2, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -225,12 +225,34 @@ function AuthCard() {
   );
 }
 
-function Field({ label, name, ...props }: { label: string; name: string } & React.ComponentProps<typeof Input>) {
+function Field({ label, name, type = "text", ...props }: { label: string; name: string } & React.ComponentProps<typeof Input>) {
+  const [showPassword, setShowPassword] = useState(false);
   const id = name;
+  const isPassword = type === "password";
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
-      <Input id={id} name={name} required {...props} />
+      <div className="relative">
+        <Input
+          id={id}
+          name={name}
+          required
+          type={isPassword && showPassword ? "text" : type}
+          className={isPassword ? "pr-10" : undefined}
+          {...props}
+        />
+        {isPassword && (
+          <button
+            type="button"
+            onClick={() => setShowPassword((visible) => !visible)}
+            className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground hover:text-foreground"
+            aria-label={showPassword ? "Hide password" : "Show password"}
+            aria-pressed={showPassword}
+          >
+            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          </button>
+        )}
+      </div>
     </div>
   );
 }
