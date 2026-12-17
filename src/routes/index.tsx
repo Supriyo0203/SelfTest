@@ -1,6 +1,6 @@
 import { ThemeToggle } from "@/components/selftest/ThemeToggle";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BadgeCheck, Loader2, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -91,6 +91,45 @@ function AuthCard() {
   const navigate = useNavigate();
   const [teacherId, setTeacherId] = useState("");
   const [busy, setBusy] = useState(false);
+  const [recoveryMode, setRecoveryMode] = useState(false);
+
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") setRecoveryMode(true);
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  const sendAdminReset = async (event: React.MouseEvent<HTMLButtonElement>) => {
+    const form = event.currentTarget.closest("form");
+    const email = String(new FormData(form ?? undefined).get("email") || "").trim();
+    if (!email) { toast.error("Enter your admin email first."); return; }
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
+      if (error) throw error;
+      toast.success("If this admin account exists, a password reset link has been sent to its email.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Unable to send reset email.");
+    } finally { setBusy(false); }
+  };
+
+  const updateRecoveredPassword = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const password = String(form.get("new_password") || "");
+    if (password.length < 8) { toast.error("Password must contain at least 8 characters."); return; }
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password });
+      if (error) throw error;
+      setRecoveryMode(false);
+      toast.success("Password updated. Please sign in with your new password.");
+      await supabase.auth.signOut();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Unable to update password.");
+    } finally { setBusy(false); }
+  };
 
   const signIn = async (event: React.FormEvent<HTMLFormElement>, expectedRole?: AccountRole) => {
     event.preventDefault();
@@ -217,7 +256,7 @@ function AuthCard() {
           <form className="mt-4 space-y-3" onSubmit={(e) => signIn(e, "admin")}>
             <Field label="Admin email" name="email" type="email" placeholder="admin@selftest.app" />
             <Field label="Password" name="password" type="password" placeholder="Your admin password" />
-            {submitButton("Admin sign in")}
+            {submitButton("Admin sign in")}\n            <button type="button" onClick={sendAdminReset} disabled={busy} className="w-full text-sm font-medium text-primary underline-offset-4 hover:underline disabled:opacity-50">Forgot admin password?</button>
           </form>
         </TabsContent>
       </Tabs>
