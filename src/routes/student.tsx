@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { AuthGate } from "@/components/selftest/AuthGate";
 import { useState } from "react";
 import { BadgeCheck, Clock, Plus, FileText, Lock, Camera, Play, Target } from "lucide-react";
 import { AppHeader, IdChip, Section } from "@/components/selftest/AppHeader";
@@ -23,7 +24,7 @@ export const Route = createFileRoute("/student")({
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
   ] }),
-  component: Student,
+  component: () => <AuthGate role="student"><Student /></AuthGate>,
 });
 
 const typeLabel = { MOCK: "Mock Test", QUIZ: "Quiz", PIQ: "PIQ" } as const;

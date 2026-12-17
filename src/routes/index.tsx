@@ -1,15 +1,15 @@
 import { ThemeToggle } from "@/components/selftest/ThemeToggle";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
-import { BadgeCheck } from "lucide-react";
+import { useEffect, useState } from "react";
+import { BadgeCheck, Loader2, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Logo } from "@/components/selftest/AppHeader";
-import { users } from "@/lib/mock-data"
 import { toast } from "sonner";
 import { GetTheApp } from "@/components/selftest/GetTheApp";
+import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -79,21 +79,137 @@ function Landing() {
   );
 }
 
+type AccountRole = "student" | "teacher" | "admin";
+
+function routeForRole(role: AccountRole) {
+  if (role === "student") return "/student" as const;
+  if (role === "teacher") return "/teacher" as const;
+  return "/admin" as const;
+}
+
 function AuthCard() {
   const navigate = useNavigate();
-  const [tch, setTch] = useState("");
-  const [tchError, setTchError] = useState("");
+  const [teacherId, setTeacherId] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [recoveryMode, setRecoveryMode] = useState(false);
 
-  const studentSignup = (e: React.FormEvent) => {
-    e.preventDefault();
-    const code = tch.trim().toUpperCase();
-    if (!/^TCH-\d{4}$/.test(code) || !users.some((u) => u.id === code && u.role === "teacher")) {
-      setTchError("No teacher found with this ID. Ask your teacher for their TCH-XXXX code.");
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") setRecoveryMode(true);
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  const sendTeacherReset = async (event: React.MouseEvent<HTMLButtonElement>) => {
+    const form = event.currentTarget.closest("form");
+    const email = String(new FormData(form ?? undefined).get("email") || "").trim();
+    if (!email) { toast.error("Enter your teacher account email first."); return; }
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
+      if (error) throw error;
+      toast.success("If this teacher account exists, a password reset link has been sent to its registered email.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Unable to send reset email.");
+    } finally { setBusy(false); }
+  };
+
+  const updateRecoveredPassword = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const password = String(form.get("new_password") || "");
+    if (password.length < 6) { toast.error("Password must contain at least 6 characters."); return; }
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password });
+      if (error) throw error;
+      setRecoveryMode(false);
+      toast.success("Password updated. Please sign in with your new password.");
+      await supabase.auth.signOut();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Unable to update password.");
+    } finally { setBusy(false); }
+  };
+
+  const signIn = async (event: React.FormEvent<HTMLFormElement>, expectedRole?: AccountRole) => {
+    event.preventDefault();
+    if (busy) return;
+    const form = new FormData(event.currentTarget);
+    const email = String(form.get("email") || "").trim();
+    const password = String(form.get("password") || "");
+    setBusy(true);
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      const role = data.user.app_metadata?.role as AccountRole | undefined;
+      if (!role || !["student", "teacher", "admin"].includes(role)) {
+        await supabase.auth.signOut();
+        throw new Error("Your account role has not been approved yet. Please contact the administrator.");
+      }
+      if (expectedRole && role !== expectedRole) {
+        await supabase.auth.signOut();
+        throw new Error(`This account is not registered as ${expectedRole}.`);
+      }
+      toast.success("Login successful.");
+      await navigate({ to: routeForRole(role) });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Unable to sign in. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const signUp = async (event: React.FormEvent<HTMLFormElement>, role: "student" | "teacher") => {
+    event.preventDefault();
+    if (busy) return;
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const name = String(form.get("name") || "").trim();
+    const email = String(form.get("email") || "").trim();
+    const password = String(form.get("password") || "");
+    const subject = String(form.get("subject") || "").trim();
+    const code = teacherId.trim().toUpperCase();
+
+    if (role === "student" && !/^TCH-\d{4}$/.test(code)) {
+      toast.error("Enter a valid teacher ID in the format TCH-1001.");
       return;
     }
-    toast.success("Account created — your ID is STU-1057. Waiting for teacher approval.");
-    navigate({ to: "/student" });
+    if (password.length < 6) {
+      toast.error("Password must contain at least 6 characters.");
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: {
+            full_name: name,
+            requested_role: role,
+            teacher_id: role === "student" ? code : null,
+            subject: role === "teacher" ? subject : null,
+          },
+        },
+      });
+      if (error) throw error;
+      if (data.session) await supabase.auth.signOut();
+      toast.success("Registration submitted. Your account needs administrator approval before dashboard access.");
+      formElement.reset();
+      setTeacherId("");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Unable to create your account. Please try again.");
+    } finally {
+      setBusy(false);
+    }
   };
+
+  const submitButton = (label: string) => (
+    <Button className="w-full" variant="hero" type="submit" disabled={busy}>
+      {busy ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Please wait...</> : label}
+    </Button>
+  );
 
   return (
     <div id="auth" className="h-fit rounded-3xl border bg-card p-6 shadow-elegant lg:sticky lg:top-20">
@@ -107,40 +223,40 @@ function AuthCard() {
           <TabsTrigger value="admin">Admin</TabsTrigger>
         </TabsList>
         <TabsContent value="login">
-          <form className="mt-4 space-y-3" onSubmit={(e) => { e.preventDefault(); navigate({ to: "/student" }); }}>
-            <Field label="Email" type="email" placeholder="you@school.edu" />
-            <Field label="Password" type="password" placeholder="••••••••" />
-            <Button className="w-full" variant="hero" type="submit">Sign in</Button>
+          <form className="mt-4 space-y-3" onSubmit={(e) => signIn(e)}>
+            <Field label="Email" name="email" type="email" placeholder="you@school.edu" />
+            <Field label="Password" name="password" type="password" placeholder="Your password" />
+            {submitButton("Sign in")}\n            <button type="button" onClick={sendTeacherReset} disabled={busy} className="w-full text-sm font-medium text-primary underline-offset-4 hover:underline disabled:opacity-50">Forgot teacher password?</button>
           </form>
         </TabsContent>
         <TabsContent value="student">
-          <form className="mt-4 space-y-3" onSubmit={studentSignup}>
-            <Field label="Full name" placeholder="Rohan Mehta" />
-            <Field label="Email" type="email" placeholder="you@school.edu" />
-            <Field label="Password" type="password" placeholder="Create a password" />
+          <form className="mt-4 space-y-3" onSubmit={(e) => signUp(e, "student")}>
+            <Field label="Full name" name="name" placeholder="Your full name" />
+            <Field label="Email" name="email" type="email" placeholder="you@school.edu" />
+            <Field label="Password" name="password" type="password" placeholder="At least 6 characters" />
             <div className="space-y-1.5">
-              <Label htmlFor="tch">Teacher ID</Label>
-              <Input id="tch" required className="font-mono uppercase" placeholder="TCH-1001" value={tch}
-                onChange={(e) => { setTch(e.target.value); setTchError(""); }} aria-invalid={!!tchError} />
-              {tchError ? <p className="text-xs text-destructive">{tchError}</p> : <p className="text-xs text-muted-foreground">Try TCH-1001 in this demo.</p>}
+              <Label htmlFor="student-teacher-id">Teacher ID</Label>
+              <Input id="student-teacher-id" name="teacher_id" required className="font-mono uppercase" placeholder="TCH-1001" value={teacherId}
+                onChange={(e) => setTeacherId(e.target.value)} />
+              <p className="text-xs text-muted-foreground">Your teacher must verify this ID before your account is activated.</p>
             </div>
-            <Button className="w-full" variant="hero" type="submit">Create student account</Button>
+            {submitButton("Create student account")}
           </form>
         </TabsContent>
         <TabsContent value="teacher">
-          <form className="mt-4 space-y-3" onSubmit={(e) => { e.preventDefault(); toast.success("Teacher account created — your ID is TCH-1013"); navigate({ to: "/teacher" }); }}>
-            <Field label="Full name" placeholder="Dr. Ananya Rao" />
-            <Field label="Email" type="email" placeholder="you@school.edu" />
-            <Field label="Subject" placeholder="Physics" />
-            <Field label="Password" type="password" placeholder="Create a password" />
-            <Button className="w-full" variant="hero" type="submit">Create teacher account</Button>
+          <form className="mt-4 space-y-3" onSubmit={(e) => signUp(e, "teacher")}>
+            <Field label="Full name" name="name" placeholder="Your full name" />
+            <Field label="Email" name="email" type="email" placeholder="you@school.edu" />
+            <Field label="Subject" name="subject" placeholder="Physics" />
+            <Field label="Password" name="password" type="password" placeholder="At least 8 characters" />
+            {submitButton("Request teacher account")}
           </form>
         </TabsContent>
         <TabsContent value="admin">
-          <form className="mt-4 space-y-3" onSubmit={(e) => { e.preventDefault(); navigate({ to: "/admin" }); }}>
-            <Field label="Admin email" type="email" placeholder="admin@selftest.app" />
-            <Field label="Password" type="password" placeholder="••••••••" />
-            <Button className="w-full" type="submit">Admin sign in</Button>
+          <form className="mt-4 space-y-3" onSubmit={(e) => signIn(e, "admin")}>
+            <Field label="Admin email" name="email" type="email" placeholder="admin@selftest.app" />
+            <Field label="Password" name="password" type="password" placeholder="Your admin password" />
+            {submitButton("Admin sign in")}
           </form>
         </TabsContent>
       </Tabs>
@@ -148,12 +264,34 @@ function AuthCard() {
   );
 }
 
-function Field({ label, ...props }: { label: string } & React.ComponentProps<typeof Input>) {
-  const id = label.toLowerCase().replace(/\s+/g, "-");
+function Field({ label, name, type = "text", ...props }: { label: string; name: string } & React.ComponentProps<typeof Input>) {
+  const [showPassword, setShowPassword] = useState(false);
+  const id = name;
+  const isPassword = type === "password";
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
-      <Input id={id} required {...props} />
+      <div className="relative">
+        <Input
+          id={id}
+          name={name}
+          required
+          type={isPassword && showPassword ? "text" : type}
+          className={isPassword ? "pr-10" : undefined}
+          {...props}
+        />
+        {isPassword && (
+          <button
+            type="button"
+            onClick={() => setShowPassword((visible) => !visible)}
+            className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground hover:text-foreground"
+            aria-label={showPassword ? "Hide password" : "Show password"}
+            aria-pressed={showPassword}
+          >
+            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          </button>
+        )}
+      </div>
     </div>
   );
 }
