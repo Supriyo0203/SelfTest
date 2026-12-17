@@ -118,7 +118,7 @@ function AuthCard() {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const password = String(form.get("new_password") || "");
-    if (password.length < 8) { toast.error("Password must contain at least 8 characters."); return; }
+    if (password.length < 6) { toast.error("Password must contain at least 6 characters."); return; }
     setBusy(true);
     try {
       const { error } = await supabase.auth.updateUser({ password });
@@ -174,8 +174,8 @@ function AuthCard() {
       toast.error("Enter a valid teacher ID in the format TCH-1001.");
       return;
     }
-    if (password.length < 8) {
-      toast.error("Password must contain at least 8 characters.");
+    if (password.length < 6) {
+      toast.error("Password must contain at least 6 characters.");
       return;
     }
 
@@ -233,7 +233,7 @@ function AuthCard() {
           <form className="mt-4 space-y-3" onSubmit={(e) => signUp(e, "student")}>
             <Field label="Full name" name="name" placeholder="Your full name" />
             <Field label="Email" name="email" type="email" placeholder="you@school.edu" />
-            <Field label="Password" name="password" type="password" placeholder="At least 8 characters" />
+            <Field label="Password" name="password" type="password" placeholder="At least 6 characters" />
             <div className="space-y-1.5">
               <Label htmlFor="student-teacher-id">Teacher ID</Label>
               <Input id="student-teacher-id" name="teacher_id" required className="font-mono uppercase" placeholder="TCH-1001" value={teacherId}
