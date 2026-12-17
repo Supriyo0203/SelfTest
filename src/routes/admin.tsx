@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { AuthGate } from "@/components/selftest/AuthGate";
 import { useMemo, useState } from "react";
 import { Users, GraduationCap, Clock, Radio, AlertTriangle, Search, Check, Ban, Trash2, Eye } from "lucide-react";
 import { AnnouncementBoard, StorageManager, PersonDialog, useDoubtExpiry } from "@/components/selftest/Community";
@@ -21,7 +22,7 @@ export const Route = createFileRoute("/admin")({
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
   ] }),
-  component: Admin,
+  component: () => <AuthGate role="admin"><Admin /></AuthGate>,
 });
 
 const statusBadge = { active: "success", pending: "warning", suspended: "danger" } as const;
