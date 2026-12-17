@@ -100,15 +100,15 @@ function AuthCard() {
     return () => data.subscription.unsubscribe();
   }, []);
 
-  const sendAdminReset = async (event: React.MouseEvent<HTMLButtonElement>) => {
+  const sendTeacherReset = async (event: React.MouseEvent<HTMLButtonElement>) => {
     const form = event.currentTarget.closest("form");
     const email = String(new FormData(form ?? undefined).get("email") || "").trim();
-    if (!email) { toast.error("Enter your admin email first."); return; }
+    if (!email) { toast.error("Enter your teacher account email first."); return; }
     setBusy(true);
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
       if (error) throw error;
-      toast.success("If this admin account exists, a password reset link has been sent to its email.");
+      toast.success("If this teacher account exists, a password reset link has been sent to its registered email.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Unable to send reset email.");
     } finally { setBusy(false); }
@@ -226,7 +226,7 @@ function AuthCard() {
           <form className="mt-4 space-y-3" onSubmit={(e) => signIn(e)}>
             <Field label="Email" name="email" type="email" placeholder="you@school.edu" />
             <Field label="Password" name="password" type="password" placeholder="Your password" />
-            {submitButton("Sign in")}
+            {submitButton("Sign in")}\n            <button type="button" onClick={sendTeacherReset} disabled={busy} className="w-full text-sm font-medium text-primary underline-offset-4 hover:underline disabled:opacity-50">Forgot teacher password?</button>
           </form>
         </TabsContent>
         <TabsContent value="student">
@@ -256,7 +256,7 @@ function AuthCard() {
           <form className="mt-4 space-y-3" onSubmit={(e) => signIn(e, "admin")}>
             <Field label="Admin email" name="email" type="email" placeholder="admin@selftest.app" />
             <Field label="Password" name="password" type="password" placeholder="Your admin password" />
-            {submitButton("Admin sign in")}\n            <button type="button" onClick={sendAdminReset} disabled={busy} className="w-full text-sm font-medium text-primary underline-offset-4 hover:underline disabled:opacity-50">Forgot admin password?</button>
+            {submitButton("Admin sign in")}
           </form>
         </TabsContent>
       </Tabs>
