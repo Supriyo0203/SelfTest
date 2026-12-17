@@ -1,6 +1,9 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { ThemeToggle } from "./ThemeToggle";
+import { LogOut } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 
 export function Logo() {
   return (
@@ -12,11 +15,18 @@ export function Logo() {
 }
 
 export function AppHeader({ right }: { right?: ReactNode }) {
+  const navigate = useNavigate();
+  const logout = async () => {
+    const { error } = await supabase.auth.signOut();
+    if (error) { toast.error(error.message); return; }
+    toast.success("You have been logged out.");
+    await navigate({ to: "/" });
+  };
   return (
     <header className="border-b bg-card">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4">
         <Logo />
-        <div className="flex items-center gap-3">{right}<ThemeToggle /></div>
+        <div className="flex items-center gap-3">{right}<button type="button" onClick={logout} className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium text-foreground transition hover:bg-accent" aria-label="Log out"><LogOut className="h-4 w-4" /><span className="hidden sm:inline">Logout</span></button><ThemeToggle /></div>
       </div>
     </header>
   );
