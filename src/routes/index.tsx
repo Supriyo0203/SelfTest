@@ -123,7 +123,8 @@ function AuthCard() {
   const signUp = async (event: React.FormEvent<HTMLFormElement>, role: "student" | "teacher") => {
     event.preventDefault();
     if (busy) return;
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const name = String(form.get("name") || "").trim();
     const email = String(form.get("email") || "").trim();
     const password = String(form.get("password") || "");
@@ -156,7 +157,7 @@ function AuthCard() {
       if (error) throw error;
       if (data.session) await supabase.auth.signOut();
       toast.success("Registration submitted. Your account needs administrator approval before dashboard access.");
-      event.currentTarget.reset();
+      formElement.reset();
       setTeacherId("");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Unable to create your account. Please try again.");
