@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AuthGate } from "@/components/selftest/AuthGate";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Users, GraduationCap, Clock, Radio, AlertTriangle, Search, Check, Ban, Trash2, Eye } from "lucide-react";
 import { AnnouncementBoard, StorageManager, PersonDialog, useDoubtExpiry } from "@/components/selftest/Community";
 import { AppHeader, IdChip, Kpi, Section } from "@/components/selftest/AppHeader";
@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { users as seed, violations, exams, type Status } from "@/lib/mock-data";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({ meta: [
@@ -27,7 +28,38 @@ export const Route = createFileRoute("/admin")({
 
 const statusBadge = { active: "success", pending: "warning", suspended: "danger" } as const;
 
+type TeacherRequest = { id: string; full_name: string; email: string; subject: string | null; status: string; created_at: string };
+
 function Admin() {
+  const [teacherRequests, setTeacherRequests] = useState<TeacherRequest[]>([]);
+  const [requestsLoading, setRequestsLoading] = useState(true);
+  const [requestBusy, setRequestBusy] = useState<string | null>(null);
+  const loadTeacherRequests = async () => {
+    setRequestsLoading(true);
+    const { data, error } = await supabase
+      .from("teacher_requests")
+      .select("id, full_name, email, subject, status, created_at")
+      .eq("status", "pending")
+      .order("created_at", { ascending: true });
+    if (error) toast.error("Could not load teacher requests: " + error.message);
+    else setTeacherRequests((data ?? []) as TeacherRequest[]);
+    setRequestsLoading(false);
+  };
+  useEffect(() => { void loadTeacherRequests(); }, []);
+  const reviewTeacherRequest = async (id: string, approve: boolean) => {
+    setRequestBusy(id);
+    const { error } = await supabase.rpc("review_teacher_request", {
+      request_id: id,
+      approve,
+    });
+    if (error) toast.error("Could not update request: " + error.message);
+    else {
+      toast.success(approve ? "Teacher approved. They can now sign in." : "Teacher request rejected.");
+      await loadTeacherRequests();
+    }
+    setRequestBusy(null);
+  };
+
   const [list, setList] = useState(seed);
   const [q, setQ] = useState("");
   const [role, setRole] = useState("all");
@@ -86,6 +118,31 @@ function Admin() {
               {rows.length === 0 && <TableRow><TableCell colSpan={6} className="py-8 text-center text-muted-foreground">No users match these filters.</TableCell></TableRow>}
             </TableBody>
           </Table>
+        </Section>
+        <Section title="Teacher account requests" desc="New teacher registrations waiting for your approval. Approved teachers can sign in to their dashboard.">
+          {requestsLoading ? (
+            <p className="py-6 text-center text-sm text-muted-foreground">Loading teacher requests...</p>
+          ) : teacherRequests.length === 0 ? (
+            <p className="py-6 text-center text-sm text-muted-foreground">No pending teacher requests.</p>
+          ) : (
+            <div className="space-y-3">
+              {teacherRequests.map((request) => (
+                <div key={request.id} className="flex flex-wrap items-center gap-3 rounded-lg border p-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium">{request.full_name}</p>
+                    <p className="text-sm text-muted-foreground">{request.email}</p>
+                    <p className="text-xs text-muted-foreground">{request.subject || "Subject not provided"} · Requested {new Date(request.created_at).toLocaleString()}</p>
+                  </div>
+                  <Button size="sm" variant="success" disabled={requestBusy === request.id} onClick={() => void reviewTeacherRequest(request.id, true)}>
+                    <Check className="h-4 w-4" /> Approve
+                  </Button>
+                  <Button size="sm" variant="outline" disabled={requestBusy === request.id} onClick={() => void reviewTeacherRequest(request.id, false)}>
+                    <Ban className="h-4 w-4" /> Reject
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
         </Section>
         <StorageManager />
         <AnnouncementBoard me={{ id: "ADMIN", name: "Platform Admin", role: "admin" }} canPost desc="Your posts notify every teacher. Teachers can comment." />
