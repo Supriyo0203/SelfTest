@@ -89,7 +89,6 @@ function routeForRole(role: AccountRole) {
 
 function AuthCard() {
   const navigate = useNavigate();
-  const [teacherId, setTeacherId] = useState("");
   const [busy, setBusy] = useState(false);
   const [recoveryMode, setRecoveryMode] = useState(false);
 
@@ -159,7 +158,7 @@ function AuthCard() {
     }
   };
 
-  const signUp = async (event: React.FormEvent<HTMLFormElement>, role: "student" | "teacher") => {
+  const signUp = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy) return;
     const formElement = event.currentTarget;
@@ -168,12 +167,6 @@ function AuthCard() {
     const email = String(form.get("email") || "").trim();
     const password = String(form.get("password") || "");
     const subject = String(form.get("subject") || "").trim();
-    const code = teacherId.trim().toUpperCase();
-
-    if (role === "student" && !/^TCH-\d{4}$/.test(code)) {
-      toast.error("Enter a valid teacher ID in the format TCH-1001.");
-      return;
-    }
     if (password.length < 6) {
       toast.error("Password must contain at least 6 characters.");
       return;
@@ -187,9 +180,8 @@ function AuthCard() {
         options: {
           data: {
             full_name: name,
-            requested_role: role,
-            teacher_id: role === "student" ? code : null,
-            subject: role === "teacher" ? subject : null,
+            requested_role: "teacher",
+            subject,
           },
         },
       });
@@ -197,7 +189,6 @@ function AuthCard() {
       if (data.session) await supabase.auth.signOut();
       toast.success("Registration submitted. Your account needs administrator approval before dashboard access.");
       formElement.reset();
-      setTeacherId("");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Unable to create your account. Please try again.");
     } finally {
@@ -215,51 +206,53 @@ function AuthCard() {
     <div id="auth" className="h-fit rounded-3xl border bg-card p-6 shadow-elegant lg:sticky lg:top-20">
       <h2 className="text-xl font-bold">Welcome to SelfTest</h2>
       <p className="mb-5 text-sm text-muted-foreground">Sign in or create your account.</p>
-      <Tabs defaultValue="login">
-        <TabsList className="grid w-full grid-cols-4">
-          <TabsTrigger value="login">Login</TabsTrigger>
-          <TabsTrigger value="student">Student</TabsTrigger>
-          <TabsTrigger value="teacher">Teacher</TabsTrigger>
-          <TabsTrigger value="admin">Admin</TabsTrigger>
-        </TabsList>
-        <TabsContent value="login">
-          <form className="mt-4 space-y-3" onSubmit={(e) => signIn(e)}>
-            <Field label="Email" name="email" type="email" placeholder="you@school.edu" />
-            <Field label="Password" name="password" type="password" placeholder="Your password" />
-            {submitButton("Sign in")}\n            <button type="button" onClick={sendTeacherReset} disabled={busy} className="w-full text-sm font-medium text-primary underline-offset-4 hover:underline disabled:opacity-50">Forgot teacher password?</button>
-          </form>
-        </TabsContent>
-        <TabsContent value="student">
-          <form className="mt-4 space-y-3" onSubmit={(e) => signUp(e, "student")}>
-            <Field label="Full name" name="name" placeholder="Your full name" />
-            <Field label="Email" name="email" type="email" placeholder="you@school.edu" />
-            <Field label="Password" name="password" type="password" placeholder="At least 6 characters" />
-            <div className="space-y-1.5">
-              <Label htmlFor="student-teacher-id">Teacher ID</Label>
-              <Input id="student-teacher-id" name="teacher_id" required className="font-mono uppercase" placeholder="TCH-1001" value={teacherId}
-                onChange={(e) => setTeacherId(e.target.value)} />
-              <p className="text-xs text-muted-foreground">Your teacher must verify this ID before your account is activated.</p>
-            </div>
-            {submitButton("Create student account")}
-          </form>
-        </TabsContent>
-        <TabsContent value="teacher">
-          <form className="mt-4 space-y-3" onSubmit={(e) => signUp(e, "teacher")}>
-            <Field label="Full name" name="name" placeholder="Your full name" />
-            <Field label="Email" name="email" type="email" placeholder="you@school.edu" />
-            <Field label="Subject" name="subject" placeholder="Physics" />
-            <Field label="Password" name="password" type="password" placeholder="At least 8 characters" />
-            {submitButton("Request teacher account")}
-          </form>
-        </TabsContent>
-        <TabsContent value="admin">
-          <form className="mt-4 space-y-3" onSubmit={(e) => signIn(e, "admin")}>
-            <Field label="Admin email" name="email" type="email" placeholder="admin@selftest.app" />
-            <Field label="Password" name="password" type="password" placeholder="Your admin password" />
-            {submitButton("Admin sign in")}
-          </form>
-        </TabsContent>
-      </Tabs>
+      {recoveryMode ? (
+        <form className="mt-4 space-y-3" onSubmit={updateRecoveredPassword}>
+          <h3 className="font-semibold">Set a new teacher password</h3>
+          <Field label="New password" name="new_password" type="password" placeholder="At least 6 characters" />
+          {submitButton("Update password")}
+        </form>
+      ) : (
+        <Tabs defaultValue="student">
+          <TabsList className="grid w-full grid-cols-4">
+            <TabsTrigger value="student">Student login</TabsTrigger>
+            <TabsTrigger value="teacher">Teacher login</TabsTrigger>
+            <TabsTrigger value="request">Teacher request</TabsTrigger>
+            <TabsTrigger value="admin">Admin</TabsTrigger>
+          </TabsList>
+          <TabsContent value="student">
+            <form className="mt-4 space-y-3" onSubmit={(e) => signIn(e, "student")}>
+              <Field label="Student email" name="email" type="email" placeholder="you@school.edu" />
+              <Field label="Password" name="password" type="password" placeholder="Your password" />
+              {submitButton("Student sign in")}
+            </form>
+          </TabsContent>
+          <TabsContent value="teacher">
+            <form className="mt-4 space-y-3" onSubmit={(e) => signIn(e, "teacher")}>
+              <Field label="Teacher email" name="email" type="email" placeholder="you@school.edu" />
+              <Field label="Password" name="password" type="password" placeholder="Your password" />
+              {submitButton("Teacher sign in")}
+              <button type="button" onClick={sendTeacherReset} disabled={busy} className="w-full text-sm font-medium text-primary underline-offset-4 hover:underline disabled:opacity-50">Forgot teacher password?</button>
+            </form>
+          </TabsContent>
+          <TabsContent value="request">
+            <form className="mt-4 space-y-3" onSubmit={signUp}>
+              <Field label="Full name" name="name" placeholder="Your full name" />
+              <Field label="Teacher email" name="email" type="email" placeholder="you@school.edu" />
+              <Field label="Subject" name="subject" placeholder="Physics" />
+              <Field label="Password" name="password" type="password" placeholder="At least 6 characters" />
+              {submitButton("Submit teacher approval request")}
+            </form>
+          </TabsContent>
+          <TabsContent value="admin">
+            <form className="mt-4 space-y-3" onSubmit={(e) => signIn(e, "admin")}>
+              <Field label="Admin email" name="email" type="email" placeholder="admin@selftest.app" />
+              <Field label="Password" name="password" type="password" placeholder="Your admin password" />
+              {submitButton("Admin sign in")}
+            </form>
+          </TabsContent>
+        </Tabs>
+      )}
     </div>
   );
 }
