@@ -14,6 +14,9 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
+// The generated Supabase Database type has not yet been populated with app tables.
+const db = supabase as any;
+
 export const Route = createFileRoute("/admin")({
   head: () => ({ meta: [
     { title: "Admin Dashboard — SelfTest" },
@@ -36,7 +39,7 @@ function Admin() {
   const [requestBusy, setRequestBusy] = useState<string | null>(null);
   const loadTeacherRequests = async () => {
     setRequestsLoading(true);
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from("teacher_requests")
       .select("id, full_name, email, subject, status, created_at")
       .eq("status", "pending")
@@ -48,7 +51,7 @@ function Admin() {
   useEffect(() => { void loadTeacherRequests(); }, []);
   const reviewTeacherRequest = async (id: string, approve: boolean) => {
     setRequestBusy(id);
-    const { error } = await supabase.rpc("review_teacher_request", {
+    const { error } = await db.rpc("review_teacher_request", {
       request_id: id,
       approve,
     });
