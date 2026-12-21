@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { users as seed, violations, exams, type Status } from "@/lib/mock-data";
+import { violations, exams, type Status } from "@/lib/mock-data";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -31,7 +31,8 @@ export const Route = createFileRoute("/admin")({
 
 const statusBadge = { active: "success", pending: "warning", suspended: "danger" } as const;
 
-type TeacherRequest = { id: string; full_name: string; email: string; subject: string | null; status: string; created_at: string };
+type TeacherRequest = { id: string; auth_user_id: string | null; full_name: string; email: string; subject: string | null; status: string; created_at: string };
+type AdminUser = { id: string; name: string; role: "teacher"; status: Status; joined: string; email: string };
 
 function Admin() {
   const [teacherRequests, setTeacherRequests] = useState<TeacherRequest[]>([]);
@@ -41,11 +42,21 @@ function Admin() {
     setRequestsLoading(true);
     const { data, error } = await db
       .from("teacher_requests")
-      .select("id, full_name, email, subject, status, created_at")
-      .eq("status", "pending")
+      .select("id, auth_user_id, full_name, email, subject, status, created_at")
       .order("created_at", { ascending: true });
     if (error) toast.error("Could not load teacher requests: " + error.message);
-    else setTeacherRequests((data ?? []) as TeacherRequest[]);
+    else {
+      const requests = (data ?? []) as TeacherRequest[];
+      setTeacherRequests(requests.filter((request) => request.status === "pending"));
+      setList(requests.map((request) => ({
+        id: request.auth_user_id || request.id,
+        name: request.full_name,
+        email: request.email,
+        role: "teacher" as const,
+        status: request.status === "approved" ? "active" as const : request.status === "rejected" ? "suspended" as const : "pending" as const,
+        joined: new Date(request.created_at).toLocaleDateString(),
+      })));
+    }
     setRequestsLoading(false);
   };
   useEffect(() => { void loadTeacherRequests(); }, []);
@@ -63,7 +74,7 @@ function Admin() {
     setRequestBusy(null);
   };
 
-  const [list, setList] = useState(seed);
+  const [list, setList] = useState<AdminUser[]>([]);
   const [q, setQ] = useState("");
   const [role, setRole] = useState("all");
   const [status, setStatus] = useState("all");
@@ -72,7 +83,7 @@ function Admin() {
   const [kpi, setKpi] = useState<null | "teachers" | "students" | "pending" | "live" | "alerts">(null);
   const rows = useMemo(() => list.filter((u) =>
     (role === "all" || u.role === role) && (status === "all" || u.status === status) &&
-    (u.name + u.id).toLowerCase().includes(q.toLowerCase())), [list, q, role, status]);
+    (u.name + u.id + u.email).toLowerCase().includes(q.toLowerCase())), [list, q, role, status]);
   const set = (id: string, s: Status) => { setList((l) => l.map((u) => u.id === id ? { ...u, status: s } : u)); toast.success(`${id} is now ${s}`); };
 
   return (
@@ -89,7 +100,7 @@ function Admin() {
         </div>
         <p className="-mt-3 text-sm text-muted-foreground">Tap any card to see what it means and who is in it.</p>
         <KpiDialog kind={kpi} list={list} onClose={() => setKpi(null)} onApprove={(id) => set(id, "active")} />
-        <Section title="User management" desc="Search, filter and moderate every account.">
+        <Section title="User management" desc="Live teacher accounts from Supabase.">
           <div className="mb-4 flex flex-wrap gap-2">
             <div className="relative min-w-56 flex-1">
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -163,7 +174,7 @@ const kpiInfo = {
   alerts: { title: "Integrity Alerts", desc: "Cheating signals caught during exams, like switching tabs or leaving fullscreen." },
 } as const;
 
-function KpiDialog({ kind, list, onClose, onApprove }: { kind: keyof typeof kpiInfo | null; list: typeof seed; onClose: () => void; onApprove: (id: string) => void }) {
+function KpiDialog({ kind, list, onClose, onApprove }: { kind: keyof typeof kpiInfo | null; list: AdminUser[]; onClose: () => void; onApprove: (id: string) => void }) {
   const info = kind ? kpiInfo[kind] : null;
   const people = kind === "teachers" ? list.filter((u) => u.role === "teacher")
     : kind === "students" ? list.filter((u) => u.role === "student" && u.status === "active")

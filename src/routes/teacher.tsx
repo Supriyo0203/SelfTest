@@ -1,18 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AuthGate } from "@/components/selftest/AuthGate";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Copy, Check, X, FileText, Trophy, ShieldAlert, Camera, CalendarClock, Trash2, Eye, Play, Clock3 } from "lucide-react";
 import { AppHeader, IdChip, Section } from "@/components/selftest/AppHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { currentTeacher, verificationQueue, exams, leaderboard, violations, updateExam, type Material } from "@/lib/mock-data";
+import { verificationQueue, exams, leaderboard, violations, updateExam, type Material } from "@/lib/mock-data";
 import { useCommunity, addNote, deleteNote, toggleNote, deleteStorageItem, refreshExams } from "@/lib/community-store";
 import { AnnouncementBoard, TeacherDoubts, PersonDialog, useDoubtExpiry } from "@/components/selftest/Community";
 import { toast } from "sonner";
 import { UploadNoteDialog, ExamBuilder, LiveMonitor } from "@/components/selftest/TeacherTools";
 import { FolderOpen, FolderPlus } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/teacher")({
   head: () => ({ meta: [
@@ -33,6 +34,22 @@ const perms: { key: keyof Pick<Material, "available" | "download" | "share" | "a
 ];
 
 function Teacher() {
+  const [identity, setIdentity] = useState({ id: "TCH-...", name: "Loading teacher...", subject: "Subject" });
+  useEffect(() => {
+    let active = true;
+    void supabase.auth.getUser().then(({ data }) => {
+      const user = data.user;
+      if (!active || !user) return;
+      const metadata = user.user_metadata ?? {};
+      setIdentity({
+        id: `TCH-${user.id.replace(/-/g, "").slice(0, 4).toUpperCase()}`,
+        name: metadata.full_name || user.email || "Teacher",
+        subject: metadata.subject || "Subject not provided",
+      });
+    });
+    return () => { active = false; };
+  }, []);
+  const currentTeacher = identity;
   const [queue, setQueue] = useState(verificationQueue);
   const { notes } = useCommunity();
   useDoubtExpiry();
