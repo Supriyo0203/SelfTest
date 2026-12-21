@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { currentTeacher, verificationQueue, exams, leaderboard, violations, updateExam, type Material } from "@/lib/mock-data";
+import { verificationQueue, exams, leaderboard, violations, updateExam, type Material } from "@/lib/mock-data";
 import { useCommunity, addNote, deleteNote, toggleNote, deleteStorageItem, refreshExams } from "@/lib/community-store";
 import { AnnouncementBoard, TeacherDoubts, PersonDialog, useDoubtExpiry } from "@/components/selftest/Community";
 import { toast } from "sonner";
