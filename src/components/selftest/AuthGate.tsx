@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 
 type Role = "student" | "teacher" | "admin";
+const db = supabase as any;
 
 export function AuthGate({ role, children }: { role: Role; children: ReactNode }) {
   const navigate = useNavigate();
@@ -11,33 +12,67 @@ export function AuthGate({ role, children }: { role: Role; children: ReactNode }
 
   useEffect(() => {
     let active = true;
-    const checkSession = async () => {
-      const { data, error } = await supabase.auth.getSession();
-      const user = data.session?.user;
-      const actualRole = user?.app_metadata?.role;
+    let channel: ReturnType<typeof supabase.channel> | undefined;
+
+    const denyAccess = async () => {
       if (!active) return;
-      if (error || !user || actualRole !== role) {
-        setAllowed(false);
-        setChecking(false);
-        await navigate({ to: "/" });
+      setAllowed(false);
+      setChecking(false);
+      await supabase.auth.signOut({ scope: "local" });
+      if (active) await navigate({ to: "/" });
+    };
+
+    const checkAccess = async () => {
+      const { data: userData, error: userError } = await supabase.auth.getUser();
+      const user = userData.user;
+
+      if (userError || !user) {
+        await denyAccess();
         return;
       }
+
+      // A JWT role alone is not enough: a deleted profile must immediately lose
+      // access even if the user's old Supabase Auth session still exists.
+      const { data: profile, error: profileError } = await db
+        .from("profiles")
+        .select("id, role")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      if (!active) return;
+
+      if (profileError || !profile || profile.role !== role) {
+        await denyAccess();
+        return;
+      }
+
       setAllowed(true);
       setChecking(false);
+
+      // If an admin deletes or changes this profile while the user is online,
+      // re-check access and sign out the current device.
+      channel = supabase
+        .channel(`profile-access-${user.id}`)
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "profiles", filter: `id=eq.${user.id}` },
+          () => { void checkAccess(); },
+        )
+        .subscribe();
     };
-    void checkSession();
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      const actualRole = session?.user.app_metadata?.role;
-      if (!session || actualRole !== role) {
-        setAllowed(false);
-        void navigate({ to: "/" });
-      } else {
-        setAllowed(true);
-      }
+
+    void checkAccess();
+
+    const { data: listener } = supabase.auth.onAuthStateChange(() => {
+      setAllowed(false);
+      setChecking(true);
+      void checkAccess();
     });
+
     return () => {
       active = false;
       listener.subscription.unsubscribe();
+      if (channel) void supabase.removeChannel(channel);
     };
   }, [navigate, role]);
 
