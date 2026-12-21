@@ -174,7 +174,7 @@ const kpiInfo = {
   alerts: { title: "Integrity Alerts", desc: "Cheating signals caught during exams, like switching tabs or leaving fullscreen." },
 } as const;
 
-function KpiDialog({ kind, list, onClose, onApprove }: { kind: keyof typeof kpiInfo | null; list: typeof seed; onClose: () => void; onApprove: (id: string) => void }) {
+function KpiDialog({ kind, list, onClose, onApprove }: { kind: keyof typeof kpiInfo | null; list: AdminUser[]; onClose: () => void; onApprove: (id: string) => void }) {
   const info = kind ? kpiInfo[kind] : null;
   const people = kind === "teachers" ? list.filter((u) => u.role === "teacher")
     : kind === "students" ? list.filter((u) => u.role === "student" && u.status === "active")
