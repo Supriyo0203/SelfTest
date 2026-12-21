@@ -86,22 +86,6 @@ function Admin() {
     (u.name + u.id + u.email).toLowerCase().includes(q.toLowerCase())), [list, q, role, status]);
   const set = (id: string, s: Status) => { setList((l) => l.map((u) => u.id === id ? { ...u, status: s } : u)); toast.success(`${id} is now ${s}`); };
 
-  const deleteTeacher = async (teacher: AdminUser) => {
-    const confirmed = window.confirm(`Permanently delete ${teacher.name} (${teacher.email})? This removes the teacher profile and Supabase Auth account. This cannot be undone.`);
-    if (!confirmed) return;
-    setRequestBusy(teacher.id);
-    const { data, error } = await supabase.functions.invoke("admin-delete-user", {
-      body: { userId: teacher.id },
-    });
-    if (error || data?.error) {
-      toast.error(data?.error || error?.message || "Could not delete teacher account.");
-    } else {
-      toast.success(`${teacher.name} was permanently deleted.`);
-      await loadTeacherRequests();
-    }
-    setRequestBusy(null);
-  };
-
   return (
     <div className="min-h-screen">
       <AppHeader right={<Badge variant="soft">Platform Admin</Badge>} />
@@ -141,7 +125,7 @@ function Admin() {
                     <Button size="sm" variant="ghost" aria-label="View details" onClick={() => setPerson(u.id)}><Eye className="h-4 w-4" /></Button>
                     <Button size="sm" variant="ghost" aria-label="Approve" onClick={() => set(u.id, "active")}><Check className="h-4 w-4 text-success" /></Button>
                     <Button size="sm" variant="ghost" aria-label="Suspend" onClick={() => set(u.id, "suspended")}><Ban className="h-4 w-4 text-warning-foreground" /></Button>
-                    <Button size="sm" variant="ghost" aria-label="Delete teacher account" disabled={requestBusy === u.id} onClick={() => void deleteTeacher(u)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                    <Button size="sm" variant="ghost" aria-label="Delete" onClick={() => { setList((l) => l.filter((x) => x.id !== u.id)); toast(`${u.id} deleted`); }}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                   </TableCell>
                 </TableRow>
               ))}
