@@ -11,37 +11,49 @@ export function AuthGate({ role, children }: { role: Role; children: ReactNode }
 
   useEffect(() => {
     let active = true;
-    const checkSession = async () => {
-      const { data, error } = await supabase.auth.getSession();
-      const user = data.session?.user;
-      const actualRole = user?.app_metadata?.role;
+    let initialized = false;
+
+    // Supabase emits INITIAL_SESSION only after it has finished restoring the
+    // persisted browser session. Do not treat an early/null auth event as logout.
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return;
-      if (error || !user || actualRole !== role) {
-        setAllowed(false);
-        setChecking(false);
-        await navigate({ to: "/" });
+
+      if (event === "INITIAL_SESSION") {
+        initialized = true;
+      } else if (!initialized) {
+        // Wait for storage/session restoration before reacting to auth events.
         return;
       }
-      setAllowed(true);
-      setChecking(false);
-    };
-    void checkSession();
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+
       const actualRole = session?.user.app_metadata?.role;
-      if (!session || actualRole !== role) {
-        setAllowed(false);
-        void navigate({ to: "/" });
-      } else {
+      if (session && actualRole === role) {
         setAllowed(true);
+        setChecking(false);
+        return;
+      }
+
+      // A genuine signed-out state or a session belonging to another role
+      // should leave the protected dashboard.
+      if (event === "SIGNED_OUT" || (initialized && event === "INITIAL_SESSION")) {
+        setAllowed(false);
+        setChecking(false);
+        void navigate({ to: "/" });
+      } else if (session && actualRole !== role) {
+        setAllowed(false);
+        setChecking(false);
+        void navigate({ to: "/" });
       }
     });
+
     return () => {
       active = false;
       listener.subscription.unsubscribe();
     };
   }, [navigate, role]);
 
-  if (checking) return <div className="grid min-h-screen place-items-center text-sm text-muted-foreground">Checking your account...</div>;
+  if (checking) {
+    return <div className="grid min-h-screen place-items-center text-sm text-muted-foreground">Restoring your session...</div>;
+  }
   if (!allowed) return null;
   return <>{children}</>;
 }
