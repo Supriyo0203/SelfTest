@@ -1,0 +1,15 @@
+[33m624b11e[m[33m ([m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m Connect admin teacher deletion to secure account removal
+[33mb3ac9ce[m Add secure admin function to permanently delete teacher accounts
+[33m8381a91[m Enforce active profile role in dashboard authentication
+[33m3ad1dbd[m Merge pull request #3 from Supriyo0203/branch1
+[33m09a442f[m[33m ([m[1;31morigin/branch1[m[33m)[m Add package lockfile
+[33m1472b74[m Remove unused demo teacher identity
+[33m1a1210e[m Fix admin live user list typing
+[33m3fe8ff3[m Show signed-in teacher profile details
+[33m533fdf5[m Connect admin teacher management to live Supabase requests
+[33mebeec99[m Simplify authentication options on branch1
+[33meee3199[m Connect admin teacher queue to Supabase
+[33m60187c6[m Add Supabase teacher approval queue
+[33m0dfe74b[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m)[m Remove custom Bun installation command
+[33m85d8078[m Fix Bun lockfile and Vercel installation
+[33m5692ea0[m merge
