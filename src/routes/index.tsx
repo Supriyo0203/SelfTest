@@ -212,7 +212,7 @@ function AuthCard({ activeOption }: { activeOption: LoginOption }) {
 
   return (
     <div id="auth" className="selftest-auth-card h-fit rounded-[2rem] border border-white/70 bg-white/90 p-6 shadow-2xl shadow-indigo-950/25 backdrop-blur-2xl dark:border-white/10 dark:bg-slate-950/85 lg:sticky lg:top-6">
-      <div className="mb-5 flex items-center gap-3"><div className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-violet-600 to-blue-500 text-lg font-black text-white shadow-lg">ST</div><div><p className="text-xl font-extrabold tracking-tight">{recoveryMode ? "Reset Password" : heading.title}</p><p className="text-xs text-muted-foreground">{recoveryMode ? "Choose a new secure password." : heading.subtitle}</p></div></div>
+      <div className="mb-5 flex items-center gap-3"><div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-violet-600 to-blue-500 text-white shadow-lg"><GraduationCap className="h-7 w-7" strokeWidth={2.8} aria-hidden="true" /></div><div className="min-w-0"><p className="text-sm font-black tracking-tight text-indigo-700 dark:text-indigo-300">SelfTest</p><p className="text-xl font-extrabold tracking-tight text-slate-950 dark:text-white">{recoveryMode ? "Reset Password" : heading.title}</p><p className="text-xs text-slate-600 dark:text-slate-300">{recoveryMode ? "Choose a new secure password." : heading.subtitle}</p></div></div>
       {recoveryMode ? (
         <form className="mt-4 space-y-3" onSubmit={updateRecoveredPassword}><Field label="New password" name="new_password" type="password" placeholder="At least 6 characters" />{submitButton("Update password")}</form>
       ) : activeOption === "student" ? (
