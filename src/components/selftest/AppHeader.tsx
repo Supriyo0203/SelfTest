@@ -23,10 +23,10 @@ export function AppHeader({ right }: { right?: ReactNode }) {
     await navigate({ to: "/" });
   };
   return (
-    <header className="border-b bg-card">
+    <header className="sticky top-0 z-30 border-b border-white/30 bg-white/75 shadow-sm backdrop-blur-2xl dark:border-white/10 dark:bg-slate-950/75">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4">
         <Logo />
-        <div className="flex items-center gap-3">{right}<button type="button" onClick={logout} className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium text-foreground transition hover:bg-accent" aria-label="Log out"><LogOut className="h-4 w-4" /><span className="hidden sm:inline">Logout</span></button><ThemeToggle /></div>
+        <div className="flex items-center gap-3">{right}<button type="button" onClick={logout} className="inline-flex items-center gap-2 rounded-xl border border-indigo-200/70 bg-white/70 px-3 py-2 text-sm font-semibold text-foreground transition hover:border-indigo-400 hover:bg-indigo-50 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10" aria-label="Log out"><LogOut className="h-4 w-4" /><span className="hidden sm:inline">Logout</span></button><ThemeToggle /></div>
       </div>
     </header>
   );
