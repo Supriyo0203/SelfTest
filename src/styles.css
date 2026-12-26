@@ -267,3 +267,43 @@
   border: 1px solid rgba(255, 255, 255, 0.78);
   box-shadow: 0 18px 55px rgba(10, 14, 40, 0.20);
 }
+
+
+/* Dark-mode legibility: the landing login panel intentionally stays a light glass
+   surface, so its text and controls must stay dark in both theme modes. */
+.selftest-landing .selftest-auth-card {
+  color: #17213f;
+  background: rgba(250, 249, 255, 0.94);
+  border-color: rgba(255, 255, 255, 0.88);
+}
+.selftest-landing .selftest-auth-card h1,
+.selftest-landing .selftest-auth-card h2,
+.selftest-landing .selftest-auth-card h3,
+.selftest-landing .selftest-auth-card label,
+.selftest-landing .selftest-auth-card p,
+.selftest-landing .selftest-auth-card span {
+  color: #17213f;
+}
+.selftest-landing .selftest-auth-card .text-muted-foreground {
+  color: #64708a !important;
+}
+.selftest-landing .selftest-auth-card input {
+  color: #17213f !important;
+  background: rgba(255,255,255,.96) !important;
+  border-color: #d9deed !important;
+}
+.selftest-landing .selftest-auth-card input::placeholder {
+  color: #8993a8 !important;
+}
+.selftest-landing .selftest-auth-card button:not([type="submit"]) {
+  color: #4b5875;
+}
+.selftest-landing .selftest-auth-card button[type="submit"] {
+  color: #ffffff !important;
+}
+.selftest-landing .selftest-auth-card .text-primary {
+  color: #5146d8 !important;
+}
+.selftest-landing .selftest-auth-card .rounded-xl.border {
+  color: #202b49;
+}
