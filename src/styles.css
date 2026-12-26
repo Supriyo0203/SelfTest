@@ -222,3 +222,8 @@
 .selftest-landing #auth [role=tab][data-state=active]{background:linear-gradient(135deg,oklch(0.55 0.22 285),oklch(0.57 0.19 245));color:white;box-shadow:0 5px 16px oklch(0.35 0.18 280 / 22%)}
 .selftest-landing #auth button[type=submit]{border:0;border-radius:.9rem;background:linear-gradient(115deg,oklch(0.55 0.22 285),oklch(0.57 0.19 245));box-shadow:0 8px 20px oklch(0.40 0.18 280 / 22%)}
 @media(max-width:420px){.selftest-landing #auth [role=tab]{font-size:.65rem;padding-inline:.2rem}}
+
+/* Account drawer for the SelfTest landing page */
+.selftest-account-sidebar{will-change:transform;overflow-y:auto}
+.selftest-account-sidebar button:focus-visible,.selftest-landing header button:focus-visible{outline:3px solid oklch(0.68 0.18 245);outline-offset:3px}
+.selftest-auth-card input{color:oklch(0.22 0.035 270)}
