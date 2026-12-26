@@ -93,11 +93,11 @@
   --card-foreground: oklch(0.27 0.022 250);
   --popover: oklch(0.990 0.004 245);
   --popover-foreground: oklch(0.27 0.022 250);
-  --primary: oklch(0.46 0.095 200);
+  --primary: oklch(0.52 0.22 285);
   --primary-foreground: oklch(0.985 0.008 200);
-  --primary-glow: oklch(0.62 0.090 168);
-  --secondary: oklch(0.930 0.045 170);
-  --secondary-foreground: oklch(0.30 0.050 170);
+  --primary-glow: oklch(0.68 0.18 245);
+  --secondary: oklch(0.94 0.035 285);
+  --secondary-foreground: oklch(0.32 0.12 285);
   --muted: oklch(0.945 0.012 245);
   --muted-foreground: oklch(0.46 0.022 250);
   --accent: oklch(0.925 0.045 75);
@@ -115,15 +115,15 @@
   --ink-foreground: oklch(0.96 0.012 200);
   --border: oklch(0.855 0.014 235);
   --input: oklch(0.855 0.014 235);
-  --ring: oklch(0.46 0.095 200);
-  --chart-1: oklch(0.46 0.095 200);
+  --ring: oklch(0.52 0.22 285);
+  --chart-1: oklch(0.52 0.22 285);
   --chart-2: oklch(0.52 0.100 155);
   --chart-3: oklch(0.70 0.110 80);
   --chart-4: oklch(0.53 0.150 25);
   --chart-5: oklch(0.55 0.070 300);
   --sidebar: oklch(0.990 0.004 245);
   --sidebar-foreground: oklch(0.27 0.022 250);
-  --sidebar-primary: oklch(0.46 0.095 200);
+  --sidebar-primary: oklch(0.52 0.22 285);
   --sidebar-primary-foreground: oklch(0.985 0.008 200);
   --sidebar-accent: oklch(0.945 0.012 245);
   --sidebar-accent-foreground: oklch(0.35 0.060 200);
@@ -142,9 +142,9 @@
   --card-foreground: oklch(0.915 0.010 250);
   --popover: oklch(0.275 0.020 250);
   --popover-foreground: oklch(0.915 0.010 250);
-  --primary: oklch(0.72 0.090 195);
+  --primary: oklch(0.72 0.16 285);
   --primary-foreground: oklch(0.22 0.030 220);
-  --primary-glow: oklch(0.74 0.080 168);
+  --primary-glow: oklch(0.75 0.14 245);
   --secondary: oklch(0.33 0.035 175);
   --secondary-foreground: oklch(0.88 0.040 170);
   --muted: oklch(0.30 0.018 250);
@@ -164,15 +164,15 @@
   --ink-foreground: oklch(0.90 0.012 200);
   --border: oklch(0.37 0.018 250);
   --input: oklch(0.37 0.018 250);
-  --ring: oklch(0.72 0.090 195);
-  --chart-1: oklch(0.72 0.090 195);
+  --ring: oklch(0.72 0.16 285);
+  --chart-1: oklch(0.72 0.16 285);
   --chart-2: oklch(0.70 0.100 155);
   --chart-3: oklch(0.76 0.100 80);
   --chart-4: oklch(0.66 0.130 25);
   --chart-5: oklch(0.70 0.070 300);
   --sidebar: oklch(0.275 0.020 250);
   --sidebar-foreground: oklch(0.915 0.010 250);
-  --sidebar-primary: oklch(0.72 0.090 195);
+  --sidebar-primary: oklch(0.72 0.16 285);
   --sidebar-primary-foreground: oklch(0.22 0.030 220);
   --sidebar-accent: oklch(0.30 0.018 250);
   --sidebar-accent-foreground: oklch(0.88 0.040 195);
@@ -213,3 +213,12 @@
   transition: transform 150ms ease, box-shadow 150ms ease;
   &:hover { transform: translate(-2px, -2px); box-shadow: 5px 5px 0 0 color-mix(in oklab, var(--primary) 55%, transparent); }
 }
+
+/* SelfTest glassmorphism landing */
+.selftest-landing{position:relative;isolation:isolate;background:radial-gradient(ellipse at 8% 15%,oklch(0.54 0.24 295 / 85%),transparent 42%),radial-gradient(ellipse at 88% 8%,oklch(0.55 0.20 245 / 85%),transparent 40%),radial-gradient(ellipse at 70% 90%,oklch(0.43 0.19 270 / 85%),transparent 45%),linear-gradient(135deg,oklch(0.20 0.08 280),oklch(0.16 0.07 255) 52%,oklch(0.20 0.08 285))}
+.selftest-landing #auth input{border-color:oklch(0.86 0.03 285 / 75%);background:oklch(1 0 0 / 78%)}
+.selftest-landing #auth [role=tablist]{height:auto;gap:.25rem;border-radius:1rem;background:oklch(0.93 0.035 285 / 75%);padding:.3rem}
+.selftest-landing #auth [role=tab]{min-height:2.65rem;white-space:normal;border-radius:.75rem;font-size:.72rem;line-height:1rem}
+.selftest-landing #auth [role=tab][data-state=active]{background:linear-gradient(135deg,oklch(0.55 0.22 285),oklch(0.57 0.19 245));color:white;box-shadow:0 5px 16px oklch(0.35 0.18 280 / 22%)}
+.selftest-landing #auth button[type=submit]{border:0;border-radius:.9rem;background:linear-gradient(115deg,oklch(0.55 0.22 285),oklch(0.57 0.19 245));box-shadow:0 8px 20px oklch(0.40 0.18 280 / 22%)}
+@media(max-width:420px){.selftest-landing #auth [role=tab]{font-size:.65rem;padding-inline:.2rem}}
