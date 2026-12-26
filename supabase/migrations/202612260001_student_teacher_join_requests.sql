@@ -117,12 +117,16 @@ begin
     raise exception 'This request is no longer pending.';
   end if;
 
-  insert into public.students (profile_id, roll_number, class_name, section)
-  values (req.student_user_id, req.roll_number, req.class_name, req.section)
-  on conflict (profile_id) do update
-    set roll_number = excluded.roll_number,
-        class_name = excluded.class_name,
-        section = excluded.section;
+  update public.students
+  set roll_number = req.roll_number,
+      class_name = req.class_name,
+      section = req.section
+  where profile_id = req.student_user_id;
+
+  if not found then
+    insert into public.students (profile_id, roll_number, class_name, section)
+    values (req.student_user_id, req.roll_number, req.class_name, req.section);
+  end if;
 
   update public.profiles set role = 'student' where id = req.student_user_id;
 
