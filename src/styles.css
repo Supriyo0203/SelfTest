@@ -227,3 +227,32 @@
 .selftest-account-sidebar{will-change:transform;overflow-y:auto}
 .selftest-account-sidebar button:focus-visible,.selftest-landing header button:focus-visible{outline:3px solid oklch(0.68 0.18 245);outline-offset:3px}
 .selftest-auth-card input{color:oklch(0.22 0.035 270)}
+
+
+/* Photo-based study-room background inspired by the supplied SelfTest reference. */
+.selftest-landing {
+  background:
+    linear-gradient(105deg, rgba(8, 12, 35, 0.76) 0%, rgba(12, 18, 48, 0.60) 48%, rgba(12, 17, 45, 0.48) 100%),
+    url("https://images.unsplash.com/photo-1507842217343-583bb7270b66?auto=format&fit=crop&w=2400&q=85")
+      center center / cover no-repeat;
+  background-attachment: scroll;
+  background-color: #111a3b;
+}
+
+.selftest-landing::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 8% 18%, rgba(111, 65, 235, 0.20), transparent 42%),
+    radial-gradient(ellipse at 88% 10%, rgba(42, 145, 245, 0.18), transparent 40%);
+}
+
+.selftest-landing .selftest-auth-card,
+.selftest-landing .selftest-account-sidebar,
+.selftest-landing #community {
+  -webkit-backdrop-filter: blur(22px);
+  backdrop-filter: blur(22px);
+}
