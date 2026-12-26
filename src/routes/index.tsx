@@ -182,6 +182,32 @@ function AuthCard({ activeOption }: { activeOption: LoginOption }) {
     finally { setBusy(false); }
   };
 
+  const signUpStudent = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (busy) return;
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const name = String(form.get("name") || "").trim();
+    const email = String(form.get("email") || "").trim();
+    const password = String(form.get("password") || "");
+    const teacherId = String(form.get("teacher_id") || "").trim().toUpperCase();
+    const rollNumber = String(form.get("roll_number") || "").trim();
+    const className = String(form.get("class_name") || "").trim();
+    const section = String(form.get("section") || "").trim();
+    if (password.length < 6) { toast.error("Password must contain at least 6 characters."); return; }
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.signUp({
+        email, password,
+        options: { data: { full_name: name, requested_role: "student", teacher_id: teacherId, roll_number: rollNumber, class_name: className, section } },
+      });
+      if (error) throw error;
+      toast.success("Student request submitted. You can sign in after your teacher approves it.");
+      formElement.reset();
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Unable to submit your student request."); }
+    finally { setBusy(false); }
+  };
+
   const signUpTeacher = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy) return;
@@ -225,7 +251,16 @@ function AuthCard({ activeOption }: { activeOption: LoginOption }) {
       ) : activeOption === "teacher-request" ? (
         <form className="mt-4 space-y-3" onSubmit={signUpTeacher}><Field label="Full name" name="name" placeholder="Your full name" /><Field label="Teacher email" name="email" type="email" placeholder="you@school.edu" /><Field label="Subject" name="subject" placeholder="Physics" /><Field label="Password" name="password" type="password" placeholder="At least 6 characters" />{submitButton("Submit teacher approval request")}</form>
       ) : activeOption === "student-request" ? (
-        <div className="mt-4 space-y-3"><div className="rounded-xl border border-indigo-100 bg-indigo-50 p-3 text-xs leading-5 text-indigo-950">Student account requests will be connected to the database later. This screen is a preview only; it will not create an account yet.</div><Field label="Full name" name="student_request_name" placeholder="Your full name" /><Field label="Student email" name="student_request_email" type="email" placeholder="you@school.edu" /><Field label="Teacher ID" name="student_request_teacher_id" placeholder="Teacher ID provided by your teacher" /><Button type="button" className="w-full" variant="hero" disabled>Student request — database setup pending</Button></div>
+        <form className="mt-4 space-y-3" onSubmit={signUpStudent}>
+          <Field label="Full name" name="name" placeholder="Your full name" />
+          <Field label="Student email" name="email" type="email" placeholder="you@school.edu" />
+          <Field label="Create password" name="password" type="password" placeholder="At least 6 characters" />
+          <Field label="Teacher ID" name="teacher_id" placeholder="Example: TCH-XXXXXXXX" />
+          <div className="grid grid-cols-2 gap-3"><Field label="Roll number" name="roll_number" placeholder="Your roll number" /><Field label="Class" name="class_name" placeholder="e.g. 12" /></div>
+          <Field label="Section" name="section" placeholder="e.g. A" />
+          <p className="text-xs leading-5 text-muted-foreground">Your request will be sent to the teacher linked to this ID. Dashboard access starts only after approval.</p>
+          {submitButton("Create account & request to join")}
+        </form>
       ) : (
         <form className="mt-4 space-y-3" onSubmit={(e) => signIn(e, "admin")}><Field label="Admin email" name="email" type="email" placeholder="admin@selftest.app" /><Field label="Password" name="password" type="password" placeholder="Your admin password" />{submitButton("Admin sign in")}</form>
       )}
