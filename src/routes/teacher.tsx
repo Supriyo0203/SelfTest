@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { verificationQueue, exams, leaderboard, violations, updateExam, type Material } from "@/lib/mock-data";
+import { exams, leaderboard, violations, updateExam, type Material } from "@/lib/mock-data";
 import { useCommunity, addNote, deleteNote, toggleNote, deleteStorageItem, refreshExams } from "@/lib/community-store";
 import { AnnouncementBoard, TeacherDoubts, PersonDialog, useDoubtExpiry } from "@/components/selftest/Community";
 import { toast } from "sonner";
@@ -35,22 +35,30 @@ const perms: { key: keyof Pick<Material, "available" | "download" | "share" | "a
 
 function Teacher() {
   const [identity, setIdentity] = useState({ id: "TCH-...", name: "Loading teacher...", subject: "Subject" });
+  const [queue, setQueue] = useState<Array<{ id: string; name: string; email: string; roll_number: string; class_name: string; section: string; requested: string }>>([]);
+  const [queueLoading, setQueueLoading] = useState(true);
   useEffect(() => {
     let active = true;
-    void supabase.auth.getUser().then(({ data }) => {
-      const user = data.user;
-      if (!active || !user) return;
+    const loadTeacher = async () => {
+      const { data: authData } = await supabase.auth.getUser();
+      const user = authData.user;
+      if (!user || !active) return;
       const metadata = user.user_metadata ?? {};
-      setIdentity({
-        id: `TCH-${user.id.replace(/-/g, "").slice(0, 4).toUpperCase()}`,
-        name: metadata.full_name || user.email || "Teacher",
-        subject: metadata.subject || "Subject not provided",
-      });
-    });
+      const fallbackId = "TCH-" + user.id.replace(/-/g, "").slice(0, 8).toUpperCase();
+      const { data: teacherRow } = await (supabase as any).from("teachers").select("employee_id, subject").eq("profile_id", user.id).maybeSingle();
+      if (!active) return;
+      const teacherId = teacherRow?.employee_id || fallbackId;
+      setIdentity({ id: teacherId, name: metadata.full_name || user.email || "Teacher", subject: teacherRow?.subject || metadata.subject || "Subject not provided" });
+      const { data: requests, error } = await (supabase as any).from("student_requests").select("id, full_name, email, roll_number, class_name, section, created_at").eq("teacher_id", teacherId).eq("status", "pending").order("created_at", { ascending: true });
+      if (!active) return;
+      if (error) toast.error("Unable to load student requests: " + error.message);
+      setQueue((requests || []).map((request: any) => ({ id: request.id, name: request.full_name, email: request.email, roll_number: request.roll_number, class_name: request.class_name, section: request.section, requested: new Date(request.created_at).toLocaleString() })));
+      setQueueLoading(false);
+    };
+    void loadTeacher();
     return () => { active = false; };
   }, []);
   const currentTeacher = identity;
-  const [queue, setQueue] = useState(verificationQueue);
   const { notes } = useCommunity();
   useDoubtExpiry();
   const [copied, setCopied] = useState(false);
@@ -66,7 +74,14 @@ function Teacher() {
     navigator.clipboard?.writeText(`Join my SelfTest classroom with Teacher ID ${currentTeacher.id}`);
     setCopied(true); toast.success("Invite copied"); setTimeout(() => setCopied(false), 1500);
   };
-  const decide = (id: string, ok: boolean) => { setQueue((q) => q.filter((s) => s.id !== id)); toast[ok ? "success" : "info"](`${id} ${ok ? "approved" : "rejected"}`); };
+  const decide = async (id: string, ok: boolean) => {
+    try {
+      const { error } = await (supabase as any).rpc(ok ? "approve_student_request" : "reject_student_request", { p_request_id: id });
+      if (error) throw error;
+      setQueue((q) => q.filter((s) => s.id !== id));
+      toast[ok ? "success" : "info"](ok ? "Student approved and added to your classroom." : "Student request rejected.");
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Unable to update this student request."); }
+  };
   const toggle = (id: string, key: (typeof perms)[number]["key"]) => toggleNote(id, key);
 
   return (
@@ -82,17 +97,18 @@ function Teacher() {
         </div>
 
         <div className="grid gap-6 lg:grid-cols-[1fr_1.4fr]">
-          <Section title="Student verification queue" desc="Approve students before they can see anything.">
+          <Section title="Student join requests" desc="Review students requesting to join your classroom.">
             <div className="space-y-2">
+              {queueLoading && <p className="py-4 text-center text-sm text-muted-foreground">Loading student requests...</p>}
               {queue.map((s) => (
                 <div key={s.id} className="flex items-center gap-3 rounded-2xl border-2 p-3 transition hover:border-primary">
-                  <div className="flex-1"><button className="font-medium underline-offset-2 hover:underline" onClick={() => setPerson(s.id)}>{s.name}</button><div className="flex items-center gap-2 text-xs text-muted-foreground"><IdChip id={s.id} />{s.requested}</div></div>
+                  <div className="min-w-0 flex-1"><p className="font-medium">{s.name}</p><p className="text-xs text-muted-foreground">{s.email} · Roll {s.roll_number} · Class {s.class_name}-{s.section}</p><div className="text-xs text-muted-foreground">{s.requested}</div></div>
                   <Button size="sm" variant="ghost" aria-label={`View ${s.name} details`} onClick={() => setPerson(s.id)}><Eye className="h-4 w-4" /></Button>
                   <Button size="sm" variant="success" onClick={() => decide(s.id, true)}><Check className="h-4 w-4" />Approve</Button>
                   <Button size="sm" variant="softDanger" aria-label="Reject" onClick={() => decide(s.id, false)}><X className="h-4 w-4" /></Button>
                 </div>
               ))}
-              {queue.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">All caught up — no pending requests.</p>}
+              {!queueLoading && queue.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">No pending student join requests.</p>}
             </div>
           </Section>
 
