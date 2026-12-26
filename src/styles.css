@@ -307,3 +307,13 @@
 .selftest-landing .selftest-auth-card .rounded-xl.border {
   color: #202b49;
 }
+
+
+/* Landing-page wordmark: keep it bold and high-contrast over the dark hero photo. */
+.selftest-landing > header > a,
+.selftest-landing > header > a span:last-child {
+  color: #ffffff !important;
+  font-weight: 900 !important;
+  text-shadow: 0 2px 12px rgba(8, 12, 35, .55);
+  letter-spacing: -.035em;
+}
