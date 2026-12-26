@@ -35,7 +35,8 @@ const perms: { key: keyof Pick<Material, "available" | "download" | "share" | "a
 
 function Teacher() {
   const [identity, setIdentity] = useState({ id: "TCH-...", name: "Loading teacher...", subject: "Subject" });
-  const [queue, setQueue] = useState<Array<{ id: string; name: string; email: string; roll_number: string; class_name: string; section: string; requested: string }>>([]);
+  const [queue, setQueue] = useState<Array<{ id: string; studentId: string; name: string; email: string; roll_number: string; class_name: string; section: string; requested: string }>>([]);
+  const [enrolled, setEnrolled] = useState<Array<{ id: string; studentId: string; name: string; email: string; roll_number: string; class_name: string; section: string; requested: string }>>([]);
   const [queueLoading, setQueueLoading] = useState(true);
   useEffect(() => {
     let active = true;
@@ -49,10 +50,12 @@ function Teacher() {
       if (!active) return;
       const teacherId = teacherRow?.employee_id || fallbackId;
       setIdentity({ id: teacherId, name: metadata.full_name || user.email || "Teacher", subject: teacherRow?.subject || metadata.subject || "Subject not provided" });
-      const { data: requests, error } = await (supabase as any).from("student_requests").select("id, full_name, email, roll_number, class_name, section, created_at").eq("teacher_id", teacherId).eq("status", "pending").order("created_at", { ascending: true });
+      const { data: requests, error } = await (supabase as any).from("student_requests").select("id, student_user_id, full_name, email, roll_number, class_name, section, status, created_at").eq("teacher_id", teacherId).in("status", ["pending", "approved"]).order("created_at", { ascending: true });
       if (!active) return;
-      if (error) toast.error("Unable to load student requests: " + error.message);
-      setQueue((requests || []).map((request: any) => ({ id: request.id, name: request.full_name, email: request.email, roll_number: request.roll_number, class_name: request.class_name, section: request.section, requested: new Date(request.created_at).toLocaleString() })));
+      if (error) toast.error("Unable to load classroom students: " + error.message);
+      const mapped = (requests || []).map((request: any) => ({ id: request.id, studentId: request.student_user_id, name: request.full_name, email: request.email, roll_number: request.roll_number, class_name: request.class_name, section: request.section, requested: new Date(request.created_at).toLocaleString() }));
+      setQueue(mapped.filter((request: any) => (requests || []).find((row: any) => row.id === request.id)?.status === "pending"));
+      setEnrolled(mapped.filter((request: any) => (requests || []).find((row: any) => row.id === request.id)?.status === "approved"));
       setQueueLoading(false);
     };
     void loadTeacher();
@@ -78,7 +81,9 @@ function Teacher() {
     try {
       const { error } = await (supabase as any).rpc(ok ? "approve_student_request" : "reject_student_request", { p_request_id: id });
       if (error) throw error;
+      const approvedStudent = queue.find((student) => student.id === id);
       setQueue((q) => q.filter((s) => s.id !== id));
+      if (ok && approvedStudent) setEnrolled((students) => students.some((student) => student.id === id) ? students : [...students, approvedStudent]);
       toast[ok ? "success" : "info"](ok ? "Student approved and added to your classroom." : "Student request rejected.");
     } catch (error) { toast.error(error instanceof Error ? error.message : "Unable to update this student request."); }
   };
@@ -94,6 +99,24 @@ function Teacher() {
             <p className="font-mono text-3xl font-semibold tracking-wider">{currentTeacher.id}</p>
           </div>
           <Button variant="hero" onClick={copy}>{copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}Copy & invite link</Button>
+        </div>
+
+        <div className="grid gap-6 sm:grid-cols-3">
+          <div className="rounded-2xl border-2 bg-card p-5 shadow-sm">
+            <p className="text-sm text-muted-foreground">Students in your classroom</p>
+            <p className="mt-2 text-3xl font-bold tracking-tight">{enrolled.length}</p>
+            <p className="mt-1 text-xs text-muted-foreground">Approved student accounts</p>
+          </div>
+          <div className="rounded-2xl border-2 bg-card p-5 shadow-sm">
+            <p className="text-sm text-muted-foreground">Pending requests</p>
+            <p className="mt-2 text-3xl font-bold tracking-tight">{queue.length}</p>
+            <p className="mt-1 text-xs text-muted-foreground">Waiting for your approval</p>
+          </div>
+          <div className="rounded-2xl border-2 bg-card p-5 shadow-sm">
+            <p className="text-sm text-muted-foreground">Classroom subject</p>
+            <p className="mt-2 text-2xl font-bold tracking-tight">{currentTeacher.subject}</p>
+            <p className="mt-1 text-xs text-muted-foreground">Your SelfTest classroom</p>
+          </div>
         </div>
 
         <div className="grid gap-6 lg:grid-cols-[1fr_1.4fr]">
@@ -146,6 +169,32 @@ function Teacher() {
             </div>
           </Section>
         </div>
+
+        <Section title={`My classroom · ${enrolled.length} students`} desc="Students who have been approved to join your classroom.">
+          {queueLoading ? (
+            <p className="py-5 text-center text-sm text-muted-foreground">Loading your classroom...</p>
+          ) : enrolled.length === 0 ? (
+            <p className="py-6 text-center text-sm text-muted-foreground">No students have joined your classroom yet. Approve a join request to add your first student.</p>
+          ) : (
+            <div className="space-y-2">
+              {enrolled.map((student) => (
+                <div key={student.id} className="flex flex-wrap items-center gap-3 rounded-xl border-2 p-3">
+                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-bold text-primary">{student.name.slice(0, 1).toUpperCase()}</div>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold">{student.name}</p>
+                    <p className="text-xs text-muted-foreground">{student.email}</p>
+                  </div>
+                  <div className="text-left text-xs sm:text-right">
+                    <p className="font-mono font-semibold">STU-{student.studentId.replace(/-/g, "").slice(0, 8).toUpperCase()}</p>
+                    <p className="text-muted-foreground">Roll: {student.roll_number || "—"}</p>
+                    <p className="text-muted-foreground">Class: {student.class_name || "—"} · Section {student.section || "—"}</p>
+                  </div>
+                  <Badge variant="success">Joined</Badge>
+                </div>
+              ))}
+            </div>
+          )}
+        </Section>
 
         <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
           <Section title="Exam & mock interview hub" action={<div className="flex flex-wrap gap-2"><LiveMonitor examTitle={exams.find((e) => e.camera)?.title ?? "Proctored exam"} /><ViolationLog /><ExamBuilder topics={topics} onCreated={refresh} /></div>}>
