@@ -102,6 +102,9 @@ function Landing() {
           <div id="community" className="mt-4 rounded-2xl border border-white/20 bg-white/10 p-4 text-white shadow-xl backdrop-blur-2xl"><div className="flex items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-indigo-100/70">Connect with SelfTest</p><p className="mt-1 text-sm font-semibold">Follow our learning community</p></div><div className="flex items-center gap-2"><a aria-label="SelfTest GitHub repository" title="GitHub repository" href="https://github.com/Supriyo0203/SelfTest" target="_blank" rel="noreferrer" className="grid h-9 w-9 place-items-center rounded-xl bg-white/15 hover:bg-white/25"><Github className="h-4 w-4" /></a><span title="Add official LinkedIn URL" className="grid h-9 w-9 place-items-center rounded-xl bg-white/10 text-white/45"><Linkedin className="h-4 w-4" /></span><span title="Add official YouTube URL" className="grid h-9 w-9 place-items-center rounded-xl bg-white/10 text-white/45"><Youtube className="h-4 w-4" /></span><span title="Add official website URL" className="grid h-9 w-9 place-items-center rounded-xl bg-white/10 text-white/45"><Globe2 className="h-4 w-4" /></span></div></div><p className="mt-3 text-[11px] text-indigo-100/60">GitHub is connected. Add official URLs to activate the other social profiles.</p></div>
         </div>
       </main>
+      <div className="relative z-10 mx-auto w-full max-w-[1440px] px-5 pb-10 sm:px-8">
+        <GetTheApp />
+      </div>
       <footer className="relative z-10 border-t border-white/15 bg-slate-950/25 px-5 py-5 text-xs text-indigo-100/65 backdrop-blur-xl sm:px-8"><div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3"><span>© {new Date().getFullYear()} SelfTest. All rights reserved.</span><span>Learn · Practise · Excel</span></div></footer>
     </div>
   );
