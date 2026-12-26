@@ -1,9 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState, type ReactNode } from "react";
-import { BadgeCheck, BookOpen, ClipboardList, GraduationCap, Target } from "lucide-react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { BadgeCheck, BookOpen, ClipboardList, GraduationCap, Target, Plus, Clock3, CheckCircle2 } from "lucide-react";
 import { AuthGate } from "@/components/selftest/AuthGate";
 import { AppHeader, IdChip, Section } from "@/components/selftest/AppHeader";
 import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/student")({
   head: () => ({ meta: [
@@ -22,10 +27,35 @@ type StudentProfile = {
   section: string | null;
 };
 
+type JoinRequest = {
+  id: string;
+  status: "pending" | "approved" | "rejected";
+  created_at: string;
+};
+
 function Student() {
   const [profile, setProfile] = useState<StudentProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [joinRequests, setJoinRequests] = useState<JoinRequest[]>([]);
+  const [requestsLoading, setRequestsLoading] = useState(false);
+  const [joinDialogOpen, setJoinDialogOpen] = useState(false);
+  const [teacherId, setTeacherId] = useState("");
+  const [joining, setJoining] = useState(false);
+
+  const loadJoinRequests = useCallback(async () => {
+    setRequestsLoading(true);
+    const { data, error } = await (supabase as any)
+      .from("student_requests")
+      .select("id, status, created_at")
+      .order("created_at", { ascending: false });
+    if (error) {
+      toast.error("Unable to load your classroom request statuses: " + error.message);
+    } else {
+      setJoinRequests((data || []) as JoinRequest[]);
+    }
+    setRequestsLoading(false);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -59,7 +89,6 @@ function Student() {
         return;
       }
 
-      // Match the teacher roster: both use the authenticated student profile UUID.
       const rawId = user.id ? String(user.id).replace(/-/g, "").slice(0, 8).toUpperCase() : null;
       setProfile({
         name: profileRow?.full_name || user.user_metadata?.full_name || user.email || "Student",
@@ -70,11 +99,37 @@ function Student() {
         section: studentRow?.section || null,
       });
       setLoading(false);
+      void loadJoinRequests();
     };
 
     void loadStudent();
     return () => { active = false; };
-  }, []);
+  }, [loadJoinRequests]);
+
+  const submitJoinRequest = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const normalizedId = teacherId.trim().toUpperCase();
+    if (!normalizedId) {
+      toast.error("Enter a teacher ID.");
+      return;
+    }
+    setJoining(true);
+    try {
+      const { error } = await (supabase as any).rpc("request_to_join_teacher", { p_teacher_id: normalizedId });
+      if (error) throw error;
+      toast.success("Your classroom join request has been submitted.");
+      setTeacherId("");
+      setJoinDialogOpen(false);
+      await loadJoinRequests();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Unable to submit your classroom request.");
+    } finally {
+      setJoining(false);
+    }
+  };
+
+  const pendingCount = joinRequests.filter((request) => request.status === "pending").length;
+  const approvedCount = joinRequests.filter((request) => request.status === "approved").length;
 
   return (
     <div className="min-h-screen">
@@ -102,18 +157,66 @@ function Student() {
           ) : null}
         </section>
 
+        <Section title="My classrooms" desc="Check your join request status. Teacher names and verification details are kept private here."
+          action={
+            <Dialog open={joinDialogOpen} onOpenChange={setJoinDialogOpen}>
+              <DialogTrigger asChild>
+                <Button size="sm" variant="hero"><Plus className="h-4 w-4" />Join another teacher</Button>
+              </DialogTrigger>
+              <DialogContent>
+                <form onSubmit={submitJoinRequest} className="space-y-4">
+                  <DialogHeader>
+                    <DialogTitle>Join another classroom</DialogTitle>
+                    <DialogDescription>Enter the Teacher ID shared by your teacher. Your request will appear here until it is reviewed.</DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-2">
+                    <Label htmlFor="join-teacher-id">Teacher ID</Label>
+                    <Input id="join-teacher-id" value={teacherId} onChange={(event) => setTeacherId(event.target.value.toUpperCase())} placeholder="TCH-XXXXXXXX" required autoComplete="off" />
+                  </div>
+                  <DialogFooter>
+                    <Button type="submit" variant="hero" disabled={joining}>{joining ? "Submitting..." : "Send join request"}</Button>
+                  </DialogFooter>
+                </form>
+              </DialogContent>
+            </Dialog>
+          }>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="rounded-xl border bg-background p-3"><p className="text-xs text-muted-foreground">Approved classrooms</p><p className="mt-1 text-2xl font-bold">{approvedCount}</p></div>
+            <div className="rounded-xl border bg-background p-3"><p className="text-xs text-muted-foreground">Pending requests</p><p className="mt-1 text-2xl font-bold">{pendingCount}</p></div>
+            <div className="rounded-xl border bg-background p-3"><p className="text-xs text-muted-foreground">Total requests</p><p className="mt-1 text-2xl font-bold">{joinRequests.length}</p></div>
+          </div>
+          {requestsLoading ? (
+            <p className="py-5 text-center text-sm text-muted-foreground">Loading classroom requests...</p>
+          ) : joinRequests.length === 0 ? (
+            <div className="mt-3"><EmptyState icon={<BadgeCheck className="h-5 w-5" />} title="No classroom requests yet" text="Use “Join another teacher” and enter the Teacher ID to request access to a classroom." /></div>
+          ) : (
+            <div className="mt-3 space-y-2">
+              {joinRequests.map((request) => (
+                <div key={request.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background p-3">
+                  <div className="flex items-center gap-3">
+                    <div className="grid h-9 w-9 place-items-center rounded-full bg-primary/10 text-primary">
+                      {request.status === "approved" ? <CheckCircle2 className="h-5 w-5" /> : request.status === "pending" ? <Clock3 className="h-5 w-5" /> : <BadgeCheck className="h-5 w-5" />}
+                    </div>
+                    <div><p className="font-medium">Classroom join request</p><p className="text-xs text-muted-foreground">Submitted {new Date(request.created_at).toLocaleDateString()}</p></div>
+                  </div>
+                  <span className={request.status === "approved" ? "rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800" : request.status === "pending" ? "rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800" : "rounded-full bg-muted px-3 py-1 text-xs font-semibold text-muted-foreground"}>
+                    {request.status === "approved" ? "Approved" : request.status === "pending" ? "Awaiting approval" : "Not approved"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </Section>
+
         <div className="grid gap-6 lg:grid-cols-2">
-          <Section title="My teachers" desc="Only teachers linked to your account will appear here.">
-            <EmptyState icon={<BadgeCheck className="h-5 w-5" />} title="No verified teacher linked" text="Your teacher details will appear here after a real classroom join request is recorded and approved." />
-          </Section>
           <Section title="Scheduled & practice exams" desc="Exams assigned to your approved classrooms.">
-            <EmptyState icon={<ClipboardList className="h-5 w-5" />} title="No exams available" text="There are no live exam records to show yet. Demo exam entries have been removed." />
+            <EmptyState icon={<ClipboardList className="h-5 w-5" />} title="No exams available" text="There are no live exam records to show yet. Exam details will appear when a teacher schedules them." />
           </Section>
           <Section title="Performance" desc="Your results from submitted exams.">
             <EmptyState icon={<Target className="h-5 w-5" />} title="No performance data yet" text="Your scores and topic-wise accuracy will appear after you submit real exams." />
           </Section>
           <Section title="Classroom notes" desc="Study materials shared by your teachers.">
-            <EmptyState icon={<BookOpen className="h-5 w-5" />} title="No notes shared yet" text="Notes will appear here when a linked teacher shares real classroom materials." />
+            <EmptyState icon={<BookOpen className="h-5 w-5" />} title="No notes shared yet" text="Notes will appear here when classroom materials are shared." />
           </Section>
         </div>
       </main>
