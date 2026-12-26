@@ -1,15 +1,15 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { ThemeToggle } from "./ThemeToggle";
-import { LogOut } from "lucide-react";
+import { GraduationCap, LogOut } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
 export function Logo() {
   return (
     <Link to="/" className="flex items-center gap-2 font-bold tracking-tight">
-      <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand font-mono text-sm text-primary-foreground">ST</span>
-      <span className="text-lg">SelfTest</span>
+      <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-violet-600 to-blue-500 text-white shadow-md"><GraduationCap className="h-5 w-5" aria-hidden="true" /></span>
+      <span className="text-lg font-extrabold">SelfTest</span>
     </Link>
   );
 }
