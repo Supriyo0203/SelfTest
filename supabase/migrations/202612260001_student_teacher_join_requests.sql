@@ -3,6 +3,15 @@
 -- Additive migration: preserves existing profiles, teachers and teacher_requests.
 
 -- Give existing teacher profiles stable, unique teacher IDs.
+-- Update existing teacher rows first, then add missing rows. This does not
+-- assume profile_id has a UNIQUE constraint.
+update public.teachers t
+set employee_id = 'TCH-' || upper(substr(replace(p.id::text, '-', ''), 1, 8)),
+    subject = coalesce(nullif(u.raw_user_meta_data->>'subject', ''), t.subject, 'General')
+from public.profiles p
+left join auth.users u on u.id = p.id
+where p.role = 'teacher' and t.profile_id = p.id;
+
 insert into public.teachers (profile_id, employee_id, subject)
 select
   p.id,
@@ -11,8 +20,7 @@ select
 from public.profiles p
 left join auth.users u on u.id = p.id
 where p.role = 'teacher'
-on conflict (profile_id) do update
-set employee_id = excluded.employee_id;
+  and not exists (select 1 from public.teachers t where t.profile_id = p.id);
 
 create unique index if not exists teachers_employee_id_uidx
   on public.teachers (employee_id);
