@@ -317,3 +317,11 @@
   text-shadow: 0 2px 12px rgba(8, 12, 35, .55);
   letter-spacing: -.035em;
 }
+
+
+/* Add breathing room below the mobile navigation before the login card. */
+@media (max-width: 1023px) {
+  .selftest-landing > main {
+    padding-top: 44px;
+  }
+}
