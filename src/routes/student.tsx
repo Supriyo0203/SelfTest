@@ -1,141 +1,136 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { BadgeCheck, BookOpen, ClipboardList, GraduationCap, Target } from "lucide-react";
 import { AuthGate } from "@/components/selftest/AuthGate";
-import { useState } from "react";
-import { BadgeCheck, Clock, Plus, FileText, Lock, Camera, Play, Target } from "lucide-react";
 import { AppHeader, IdChip, Section } from "@/components/selftest/AppHeader";
-import { NoteReader } from "@/components/selftest/NoteReader";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Progress } from "@/components/ui/progress";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
-import { currentStudent, exams, performance, weakTopics, canJoinExam, canViewPaper, type Material } from "@/lib/mock-data";
-import { useCommunity } from "@/lib/community-store";
-import { AnnouncementBoard, StudentDoubts, useDoubtExpiry } from "@/components/selftest/Community";
-import { toast } from "sonner";
-import { QuizMaker } from "@/components/selftest/QuizMaker";
+import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/student")({
   head: () => ({ meta: [
     { title: "Student Dashboard — SelfTest" },
-    { name: "description", content: "Your classroom notes, scheduled exams and weak-topic radar." },
-    { property: "og:title", content: "Student Dashboard — SelfTest" },
-    { property: "og:description", content: "Read protected notes and take safe-mode exams." },
-    { property: "og:type", content: "website" },
-    { name: "twitter:card", content: "summary" },
+    { name: "description", content: "Your SelfTest student dashboard and classroom information." },
   ] }),
   component: () => <AuthGate role="student"><Student /></AuthGate>,
 });
 
-const typeLabel = { MOCK: "Mock Test", QUIZ: "Quiz", PIQ: "PIQ" } as const;
+type StudentProfile = {
+  name: string;
+  email: string;
+  studentId: string | null;
+  rollNumber: string | null;
+  className: string | null;
+  section: string | null;
+};
 
 function Student() {
-  const [open, setOpen] = useState<Material | null>(null);
-  const [teachers, setTeachers] = useState(currentStudent.teachers);
-  const approved = teachers.filter((t) => t.status === "approved");
-  const { notes: materials, attempts } = useCommunity();
-  useDoubtExpiry();
-  const now = new Date();
+  const [profile, setProfile] = useState<StudentProfile | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    const loadStudent = async () => {
+      setLoading(true);
+      setLoadError("");
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      const user = authData.user;
+      if (authError || !user) {
+        if (active) {
+          setLoadError(authError?.message || "Your login session could not be verified.");
+          setLoading(false);
+        }
+        return;
+      }
+
+      const [{ data: profileRow, error: profileError }, { data: studentRow, error: studentError }] = await Promise.all([
+        (supabase as any).from("profiles").select("full_name, email").eq("id", user.id).maybeSingle(),
+        (supabase as any).from("students").select("id, roll_number, class_name, section").eq("profile_id", user.id).maybeSingle(),
+      ]);
+
+      if (!active) return;
+      if (profileError) {
+        setLoadError("Unable to load your profile: " + profileError.message);
+        setLoading(false);
+        return;
+      }
+      if (studentError) {
+        setLoadError("Unable to load your student details: " + studentError.message);
+        setLoading(false);
+        return;
+      }
+
+      const rawId = studentRow?.id ? String(studentRow.id).replace(/-/g, "").slice(0, 8).toUpperCase() : null;
+      setProfile({
+        name: profileRow?.full_name || user.user_metadata?.full_name || user.email || "Student",
+        email: profileRow?.email || user.email || "",
+        studentId: rawId ? "STU-" + rawId : null,
+        rollNumber: studentRow?.roll_number || null,
+        className: studentRow?.class_name || null,
+        section: studentRow?.section || null,
+      });
+      setLoading(false);
+    };
+
+    void loadStudent();
+    return () => { active = false; };
+  }, []);
 
   return (
     <div className="min-h-screen">
-      <AppHeader right={<><span className="hidden text-sm sm:inline">{currentStudent.name}</span><IdChip id={currentStudent.id} /></>} />
+      <AppHeader right={profile ? <><span className="hidden text-sm sm:inline">{profile.name}</span>{profile.studentId && <IdChip id={profile.studentId} />}</> : null} />
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-8">
-        <div className="flex flex-wrap items-center gap-3">
-          {teachers.map((t) => t.status === "approved"
-            ? <Badge key={t.id} variant="success" className="py-1"><BadgeCheck className="mr-1 h-3.5 w-3.5" />Verified by {t.name} · {t.subject}</Badge>
-            : <Badge key={t.id} variant="warning" className="py-1"><Clock className="mr-1 h-3.5 w-3.5" />Awaiting {t.id}</Badge>)}
-          <EnrollDialog onAdd={(id) => setTeachers((t) => [...t, { id, name: id, subject: "—", status: "pending" }])} />
-        </div>
-
-        <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-          <Section title="Scheduled & practice exams">
-            <div className="space-y-3">
-              {exams.map((e) => {
-                const join = canJoinExam(e, now);
-                const done = attempts.some((a) => a.examId === e.id && a.student === currentStudent.id);
-                return (
-                  <div key={e.id} className="rounded-xl border p-4">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="soft">{typeLabel[e.type]}</Badge>
-                      {e.camera && <Badge variant="warning"><Camera className="mr-1 h-3 w-3" />Camera required</Badge>}
-                      {e.selfPractice && <Badge variant="success">Self-practice</Badge>}
-                    </div>
-                    <div className="mt-2 font-semibold">{e.title}</div>
-                    <div className="mt-1 flex flex-wrap gap-x-4 text-xs text-muted-foreground">
-                      <span>{new Date(e.scheduledAt).toLocaleString()}</span><span>{e.duration} min</span><span>{e.questions.length} questions</span>
-                      <span>+{e.marks} / −{e.negative} per question</span>
-                    </div>
-                    <div className="mt-3">
-                      {done ? (canViewPaper(e, now)
-                          ? <Button asChild variant="outline" size="sm"><Link to="/exam/$examId" params={{ examId: e.id }}><FileText className="h-4 w-4" />View paper & answers</Link></Button>
-                          : <Button size="sm" variant="outline" disabled><Lock className="h-4 w-4" />Paper viewing time ended</Button>)
-                        : join === "open"
-                        ? <Button asChild variant="hero" size="sm"><Link to="/exam/$examId" params={{ examId: e.id }}><Play className="h-4 w-4" />Start Safe-Mode exam</Link></Button>
-                        : <Button size="sm" variant="outline" disabled><Lock className="h-4 w-4" />{join === "closed" ? "Joining time is over" : "Opens at scheduled time"}</Button>}
-                    </div>
-                  </div>
-                );
-              })}
+        <section className="rounded-3xl border bg-card p-6 shadow-card">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="grid h-12 w-12 place-items-center rounded-2xl bg-primary/10 text-primary"><GraduationCap className="h-6 w-6" /></div>
+            <div>
+              <h1 className="text-2xl font-bold">Student Dashboard</h1>
+              <p className="text-sm text-muted-foreground">Your real account and classroom information.</p>
             </div>
-          </Section>
-
-          <div className="space-y-6">
-            <Section title="Performance radar">
-              <div className="space-y-3">
-                {performance.map((p) => (
-                  <div key={p.label}><div className="mb-1 flex justify-between text-sm"><span>{p.label}</span><span className="font-mono font-semibold">{p.value}%</span></div><Progress value={p.value} /></div>
-                ))}
-              </div>
-              <div className="mt-5 rounded-xl bg-warning-soft p-3">
-                <div className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-warning-foreground"><Target className="h-4 w-4" />Focus next</div>
-                {weakTopics.map((w) => <div key={w.topic} className="flex justify-between text-sm"><span>{w.topic}</span><span className="font-mono">{w.accuracy}%</span></div>)}
-              </div>
-            </Section>
           </div>
-        </div>
+          {loading ? (
+            <p className="mt-5 text-sm text-muted-foreground">Loading your Supabase profile...</p>
+          ) : loadError ? (
+            <p role="alert" className="mt-5 rounded-xl bg-destructive/10 p-3 text-sm text-destructive">{loadError}</p>
+          ) : profile ? (
+            <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <Info label="Full name" value={profile.name} />
+              <Info label="Email" value={profile.email || "Not available"} />
+              <Info label="Roll number" value={profile.rollNumber || "Not added yet"} />
+              <Info label="Class / section" value={[profile.className, profile.section].filter(Boolean).join(" · ") || "Not added yet"} />
+            </div>
+          ) : null}
+        </section>
 
-        <QuizMaker teacherTopics={Array.from(new Set(materials.filter((m) => m.available && m.topic).map((m) => m.topic!)))} />
-
-        <Section title="Classroom notes" desc={approved.length ? `Shared by ${approved.map((t) => t.name).join(", ")}` : "Notes appear once a teacher approves you."}>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {materials.filter((m) => m.available).map((m) => (
-              <button key={m.id} onClick={() => setOpen(m)} className="rounded-xl border p-4 text-left transition hover:border-primary hover:shadow-card">
-                <FileText className="h-5 w-5 text-primary" />
-                <div className="mt-2 font-medium">{m.title}</div>
-                <div className="mt-2 flex flex-wrap gap-1">
-                  {m.antiScreenshot && <Badge variant="success">Protected</Badge>}
-                  {m.download && <Badge variant="outline">Download</Badge>}
-                  {m.share && <Badge variant="outline">Share</Badge>}
-                </div>
-              </button>
-            ))}
-          </div>
-        </Section>
         <div className="grid gap-6 lg:grid-cols-2">
-          <AnnouncementBoard me={{ id: currentStudent.id, name: currentStudent.name, role: "student" }} canPost={false} teacherIds={approved.map((t) => t.id)} desc="Updates from your teachers. You can comment." />
-          <StudentDoubts me={{ id: currentStudent.id, name: currentStudent.name, role: "student" }} teachers={approved} />
+          <Section title="My teachers" desc="Only teachers linked to your account will appear here.">
+            <EmptyState icon={<BadgeCheck className="h-5 w-5" />} title="No verified teacher linked" text="Your teacher details will appear here after a real classroom join request is recorded and approved." />
+          </Section>
+          <Section title="Scheduled & practice exams" desc="Exams assigned to your approved classrooms.">
+            <EmptyState icon={<ClipboardList className="h-5 w-5" />} title="No exams available" text="There are no live exam records to show yet. Demo exam entries have been removed." />
+          </Section>
+          <Section title="Performance" desc="Your results from submitted exams.">
+            <EmptyState icon={<Target className="h-5 w-5" />} title="No performance data yet" text="Your scores and topic-wise accuracy will appear after you submit real exams." />
+          </Section>
+          <Section title="Classroom notes" desc="Study materials shared by your teachers.">
+            <EmptyState icon={<BookOpen className="h-5 w-5" />} title="No notes shared yet" text="Notes will appear here when a linked teacher shares real classroom materials." />
+          </Section>
         </div>
       </main>
-      <NoteReader note={open} studentId={currentStudent.id} onClose={() => setOpen(null)} />
     </div>
   );
 }
 
-function EnrollDialog({ onAdd }: { onAdd: (id: string) => void }) {
-  const [v, setV] = useState(""); const [open, setOpen] = useState(false);
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild><Button size="sm" variant="outline"><Plus className="h-4 w-4" />Enroll with another teacher</Button></DialogTrigger>
-      <DialogContent>
-        <DialogHeader><DialogTitle>Join another teacher's classroom</DialogTitle></DialogHeader>
-        <Input className="font-mono uppercase" placeholder="TCH-XXXX" value={v} onChange={(e) => setV(e.target.value)} />
-        <DialogFooter><Button onClick={() => {
-          const id = v.trim().toUpperCase();
-          if (!/^TCH-\d{4}$/.test(id)) { toast.error("Enter a valid ID like TCH-1012"); return; }
-          onAdd(id); setOpen(false); setV(""); toast.success(`Request sent to ${id}`);
-        }}>Send request</Button></DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
+function Info({ label, value }: { label: string; value: string }) {
+  return <div className="min-w-0 rounded-xl border bg-background p-3">
+    <p className="text-xs text-muted-foreground">{label}</p>
+    <p className="mt-1 break-words font-semibold">{value}</p>
+  </div>;
+}
+
+function EmptyState({ icon, title, text }: { icon: React.ReactNode; title: string; text: string }) {
+  return <div className="flex min-h-36 flex-col items-center justify-center rounded-2xl border border-dashed bg-muted/20 px-5 py-7 text-center">
+    <div className="mb-3 text-muted-foreground">{icon}</div>
+    <p className="font-semibold">{title}</p>
+    <p className="mt-1 max-w-md text-sm text-muted-foreground">{text}</p>
+  </div>;
 }
