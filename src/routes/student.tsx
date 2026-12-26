@@ -59,7 +59,8 @@ function Student() {
         return;
       }
 
-      const rawId = studentRow?.id ? String(studentRow.id).replace(/-/g, "").slice(0, 8).toUpperCase() : null;
+      // Match the teacher roster: both use the authenticated student profile UUID.
+      const rawId = user.id ? String(user.id).replace(/-/g, "").slice(0, 8).toUpperCase() : null;
       setProfile({
         name: profileRow?.full_name || user.user_metadata?.full_name || user.email || "Student",
         email: profileRow?.email || user.email || "",
