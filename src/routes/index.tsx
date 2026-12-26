@@ -1,7 +1,7 @@
 import { ThemeToggle } from "@/components/selftest/ThemeToggle";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { BadgeCheck, Loader2, Eye, EyeOff } from "lucide-react";
+import { BadgeCheck, Loader2, Eye, EyeOff, ArrowRight, BookOpenCheck, ChartNoAxesCombined, ShieldCheck, Users, Sparkles, Github, Linkedin, Youtube, Globe2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -57,28 +57,33 @@ function TeacherProfile() {
 
 function Landing() {
   return (
-    <div className="min-h-screen bg-background">
-      <header className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4">
+    <div className="selftest-landing min-h-screen overflow-hidden">
+      <header className="relative z-10 mx-auto flex h-20 max-w-[1440px] items-center justify-between px-5 sm:px-8">
         <Logo />
-        <div className="flex items-center gap-3"><a href="#auth" className="text-sm font-medium text-primary">Sign in</a><ThemeToggle /></div>
+        <nav className="hidden items-center gap-8 text-sm font-semibold text-white/80 md:flex" aria-label="Main navigation">
+          <a className="hover:text-white" href="#home">Home</a><a className="hover:text-white" href="#features">Features</a><a className="hover:text-white" href="#about">About</a><a className="hover:text-white" href="#community">Community</a>
+        </nav>
+        <div className="flex items-center gap-3"><ThemeToggle /><a href="#auth" className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-indigo-700 shadow-lg transition hover:-translate-y-0.5">Get started <ArrowRight className="h-4 w-4" /></a></div>
       </header>
-      <main className="mx-auto grid max-w-7xl gap-12 px-4 pb-20 pt-10 lg:grid-cols-[1.15fr_1fr] lg:pt-16">
-        <div>
-          <h1 className="mt-5 text-4xl font-semibold leading-[1.05] sm:text-6xl">
-            Teach it. Protect it.<br /><em className="text-primary-glow">Test it, fairly.</em>
-          </h1>
-          <p className="mt-5 max-w-xl text-lg text-muted-foreground">
-            Your class, your notes, your tests — in one calm place where students practise honestly.
-          </p>
-          <TeacherProfile />
-          <GetTheApp />
+      <main id="home" className="relative z-10 mx-auto grid max-w-[1440px] items-center gap-10 px-5 pb-14 pt-5 sm:px-8 lg:grid-cols-[minmax(0,1fr)_440px] lg:gap-14 lg:pt-10">
+        <section className="order-2 text-white lg:order-1">
+          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-sm font-semibold text-indigo-100 shadow-xl backdrop-blur-xl"><Sparkles className="h-4 w-4 text-cyan-300" /> Your smarter learning space</div>
+          <h1 className="max-w-3xl text-5xl font-extrabold leading-[1.02] tracking-tight sm:text-6xl xl:text-7xl">Learn smarter.<br /><span className="bg-gradient-to-r from-violet-300 via-fuchsia-300 to-cyan-300 bg-clip-text text-transparent">Test better.</span></h1>
+          <p className="mt-6 max-w-2xl text-lg leading-8 text-indigo-100/85 sm:text-xl">A connected learning platform for students, teachers and administrators — practise with purpose, build classrooms and grow together.</p>
+          <div className="mt-8 flex flex-wrap gap-3"><a href="#features" className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-violet-500 to-blue-500 px-6 py-3.5 font-bold text-white shadow-xl transition hover:-translate-y-1">Explore features <ArrowRight className="h-4 w-4" /></a><a href="#auth" className="rounded-full border border-white/30 bg-white/10 px-6 py-3.5 font-semibold text-white backdrop-blur-xl hover:bg-white/20">Join SelfTest</a></div>
+          <div id="features" className="mt-12 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {[{icon:BookOpenCheck,title:"Online tests",desc:"Practise and take exams"},{icon:ChartNoAxesCombined,title:"Track progress",desc:"Understand your growth"},{icon:Users,title:"Classrooms",desc:"Learn with your teacher"},{icon:ShieldCheck,title:"Safe & secure",desc:"Protected learning space"}].map(({icon:Icon,title,desc})=><div key={title} className="rounded-2xl border border-white/20 bg-white/10 p-4 shadow-xl backdrop-blur-xl transition hover:-translate-y-1 hover:bg-white/15"><div className="mb-3 grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-violet-400 to-blue-400 text-white"><Icon className="h-5 w-5" /></div><h3 className="text-sm font-bold text-white">{title}</h3><p className="mt-1 text-xs leading-5 text-indigo-100/75">{desc}</p></div>)}
+          </div>
+          <div id="about" className="mt-8 flex flex-wrap items-center gap-x-7 gap-y-3 border-t border-white/15 pt-6 text-sm text-indigo-100/75"><span><strong className="text-white">One platform</strong> for every role</span><span><strong className="text-white">Teacher-led</strong> classrooms</span><span><strong className="text-white">Focused</strong> practice</span></div>
+        </section>
+        <div className="order-1 lg:order-2"><AuthCard />
+          <div id="community" className="mt-4 rounded-2xl border border-white/20 bg-white/10 p-4 text-white shadow-xl backdrop-blur-2xl"><div className="flex items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-indigo-100/70">Connect with SelfTest</p><p className="mt-1 text-sm font-semibold">Follow our learning community</p></div><div className="flex items-center gap-2"><a aria-label="SelfTest GitHub repository" title="GitHub repository" href="https://github.com/Supriyo0203/SelfTest" target="_blank" rel="noreferrer" className="grid h-9 w-9 place-items-center rounded-xl bg-white/15 hover:bg-white/25"><Github className="h-4 w-4" /></a><span title="Add official LinkedIn URL" className="grid h-9 w-9 place-items-center rounded-xl bg-white/10 text-white/45"><Linkedin className="h-4 w-4" /></span><span title="Add official YouTube URL" className="grid h-9 w-9 place-items-center rounded-xl bg-white/10 text-white/45"><Youtube className="h-4 w-4" /></span><span title="Add official website URL" className="grid h-9 w-9 place-items-center rounded-xl bg-white/10 text-white/45"><Globe2 className="h-4 w-4" /></span></div></div><p className="mt-3 text-[11px] text-indigo-100/60">GitHub is connected. Add official URLs to activate the other social profiles.</p></div>
         </div>
-        <AuthCard />
       </main>
+      <footer className="relative z-10 border-t border-white/15 bg-slate-950/25 px-5 py-5 text-xs text-indigo-100/65 backdrop-blur-xl sm:px-8"><div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3"><span>© {new Date().getFullYear()} SelfTest. All rights reserved.</span><span>Learn · Practise · Excel</span></div></footer>
     </div>
   );
 }
-
 type AccountRole = "student" | "teacher" | "admin";
 
 function routeForRole(role: AccountRole) {
@@ -203,8 +208,8 @@ function AuthCard() {
   );
 
   return (
-    <div id="auth" className="h-fit rounded-3xl border bg-card p-6 shadow-elegant lg:sticky lg:top-20">
-      <h2 className="text-xl font-bold">Welcome to SelfTest</h2>
+    <div id="auth" className="selftest-auth-card h-fit rounded-[2rem] border border-white/70 bg-white/90 p-6 shadow-2xl shadow-indigo-950/25 backdrop-blur-2xl dark:border-white/10 dark:bg-slate-950/85 lg:sticky lg:top-6">
+      <div className="mb-5 flex items-center gap-3"><div className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-violet-600 to-blue-500 text-lg font-black text-white shadow-lg">ST</div><div><p className="text-xl font-extrabold tracking-tight">Welcome back!</p><p className="text-xs text-muted-foreground">Sign in or request access to your classroom</p></div></div>
       <p className="mb-5 text-sm text-muted-foreground">Sign in or create your account.</p>
       {recoveryMode ? (
         <form className="mt-4 space-y-3" onSubmit={updateRecoveredPassword}>
