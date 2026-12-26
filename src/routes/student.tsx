@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { BadgeCheck, BookOpen, ClipboardList, GraduationCap, Target } from "lucide-react";
 import { AuthGate } from "@/components/selftest/AuthGate";
 import { AppHeader, IdChip, Section } from "@/components/selftest/AppHeader";
@@ -127,7 +127,7 @@ function Info({ label, value }: { label: string; value: string }) {
   </div>;
 }
 
-function EmptyState({ icon, title, text }: { icon: React.ReactNode; title: string; text: string }) {
+function EmptyState({ icon, title, text }: { icon: ReactNode; title: string; text: string }) {
   return <div className="flex min-h-36 flex-col items-center justify-center rounded-2xl border border-dashed bg-muted/20 px-5 py-7 text-center">
     <div className="mb-3 text-muted-foreground">{icon}</div>
     <p className="font-semibold">{title}</p>
