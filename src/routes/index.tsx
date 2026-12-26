@@ -1,11 +1,10 @@
 import { ThemeToggle } from "@/components/selftest/ThemeToggle";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { BadgeCheck, Loader2, Eye, EyeOff } from "lucide-react";
+import { BadgeCheck, Loader2, Eye, EyeOff, ArrowRight, BookOpenCheck, ChartNoAxesCombined, ShieldCheck, Users, Sparkles, Github, Linkedin, Youtube, Globe2, Menu, X, GraduationCap, Presentation, Mail, LockKeyhole, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Logo } from "@/components/selftest/AppHeader";
 import { toast } from "sonner";
 import { GetTheApp } from "@/components/selftest/GetTheApp";
@@ -55,30 +54,58 @@ function TeacherProfile() {
   );
 }
 
+type LoginOption = "student" | "teacher" | "student-request" | "teacher-request" | "admin";
+
+const loginOptions: { id: LoginOption; label: string; hint: string; icon: typeof GraduationCap }[] = [
+  { id: "student", label: "Student Login", hint: "Sign in to your student dashboard", icon: GraduationCap },
+  { id: "teacher", label: "Teacher Login", hint: "Manage your classroom", icon: Presentation },
+  { id: "student-request", label: "Student Request", hint: "Request to join a teacher's class", icon: UserPlus },
+  { id: "teacher-request", label: "Teacher Request", hint: "Apply for a teacher account", icon: Mail },
+  { id: "admin", label: "Admin Login", hint: "Platform administration", icon: LockKeyhole },
+];
+
 function Landing() {
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [activeOption, setActiveOption] = useState<LoginOption>("student");
   return (
-    <div className="min-h-screen bg-background">
-      <header className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4">
+    <div className="selftest-landing min-h-screen overflow-hidden">
+      <header className="relative z-20 mx-auto flex h-20 max-w-[1440px] items-center justify-between px-5 sm:px-8">
         <Logo />
-        <div className="flex items-center gap-3"><a href="#auth" className="text-sm font-medium text-primary">Sign in</a><ThemeToggle /></div>
-      </header>
-      <main className="mx-auto grid max-w-7xl gap-12 px-4 pb-20 pt-10 lg:grid-cols-[1.15fr_1fr] lg:pt-16">
-        <div>
-          <h1 className="mt-5 text-4xl font-semibold leading-[1.05] sm:text-6xl">
-            Teach it. Protect it.<br /><em className="text-primary-glow">Test it, fairly.</em>
-          </h1>
-          <p className="mt-5 max-w-xl text-lg text-muted-foreground">
-            Your class, your notes, your tests — in one calm place where students practise honestly.
-          </p>
-          <TeacherProfile />
-          <GetTheApp />
+        <nav className="hidden items-center gap-8 text-sm font-semibold text-white/80 md:flex" aria-label="Main navigation">
+          <a className="hover:text-white" href="#home">Home</a><a className="hover:text-white" href="#features">Features</a><a className="hover:text-white" href="#about">About</a><a className="hover:text-white" href="#community">Contact</a>
+        </nav>
+        <div className="flex items-center gap-3">
+          <ThemeToggle />
+          <button type="button" onClick={() => setSidebarOpen(true)} aria-label="Open account options" aria-expanded={sidebarOpen} className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-violet-600 to-blue-600 px-5 py-2.5 text-sm font-bold text-white shadow-lg transition hover:-translate-y-0.5"><Menu className="h-4 w-4" /><span className="hidden sm:inline">Get Started</span></button>
         </div>
-        <AuthCard />
+      </header>
+
+      {sidebarOpen && <div className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-sm" onClick={() => setSidebarOpen(false)} aria-hidden="true" />}
+      <aside className={`selftest-account-sidebar fixed inset-y-0 right-0 z-[60] w-[min(390px,90vw)] border-l border-white/30 bg-white/95 p-5 text-slate-950 shadow-2xl backdrop-blur-2xl transition-transform duration-300 dark:border-white/10 dark:bg-slate-950/95 dark:text-white ${sidebarOpen ? "translate-x-0" : "translate-x-full"}`} aria-label="Account options" aria-hidden={!sidebarOpen}>
+        <div className="mb-6 flex items-center justify-between border-b border-slate-200 pb-4 dark:border-white/10"><div><p className="text-xl font-extrabold">Welcome to SelfTest</p><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Choose how you want to continue</p></div><button type="button" onClick={() => setSidebarOpen(false)} aria-label="Close account options" className="rounded-xl p-2 hover:bg-slate-100 dark:hover:bg-white/10"><X className="h-5 w-5" /></button></div>
+        <div className="space-y-2">{loginOptions.map(({id,label,hint,icon:Icon})=><button key={id} type="button" onClick={() => {setActiveOption(id);setSidebarOpen(false);document.getElementById("auth")?.scrollIntoView({behavior:"smooth",block:"center"});}} className={`flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition hover:-translate-y-0.5 hover:shadow-lg ${activeOption===id?"border-indigo-400 bg-indigo-50 shadow-md dark:border-indigo-400 dark:bg-indigo-500/15":"border-slate-200 bg-white hover:border-indigo-300 dark:border-white/10 dark:bg-white/5"}`}><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-violet-600 to-blue-600 text-white"><Icon className="h-5 w-5" /></span><span className="min-w-0 flex-1"><strong className="block text-sm">{label}</strong><small className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">{hint}</small></span><ArrowRight className="h-4 w-4 text-indigo-600" /></button>)}</div>
+        <div className="mt-7 rounded-2xl bg-indigo-50 p-4 text-indigo-950 dark:bg-indigo-500/10 dark:text-indigo-100"><div className="flex items-center gap-2 text-sm font-bold"><ShieldCheck className="h-5 w-5" /> Secure & trusted</div><p className="mt-1 text-xs leading-5 text-slate-600 dark:text-indigo-100/70">Your learning space, classroom and account access in one place.</p></div>
+      </aside>
+
+      <main id="home" className="relative z-10 mx-auto grid max-w-[1440px] items-center gap-10 px-5 pb-14 pt-5 sm:px-8 lg:grid-cols-[minmax(0,1fr)_440px] lg:gap-14 lg:pt-10">
+        <section className="order-2 text-white lg:order-1">
+          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-sm font-semibold text-indigo-100 shadow-xl backdrop-blur-xl"><Sparkles className="h-4 w-4 text-cyan-300" /> Smart Learning Platform</div>
+          <h1 className="max-w-3xl text-5xl font-extrabold leading-[1.02] tracking-tight sm:text-6xl xl:text-7xl">Learn Smarter.<br /><span className="bg-gradient-to-r from-violet-300 via-fuchsia-300 to-cyan-300 bg-clip-text text-transparent">Test Better.</span></h1>
+          <p className="mt-6 max-w-2xl text-lg leading-8 text-indigo-100/85 sm:text-xl">A complete platform for students, teachers and administrators to learn, practise and grow.</p>
+          <div className="mt-8 flex flex-wrap gap-3"><button type="button" onClick={() => setSidebarOpen(true)} className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-violet-600 to-blue-600 px-6 py-3.5 font-bold text-white shadow-xl transition hover:-translate-y-1">Explore account options <ArrowRight className="h-4 w-4" /></button><a href="#features" className="rounded-full border border-white/30 bg-white/10 px-6 py-3.5 font-semibold text-white backdrop-blur-xl hover:bg-white/20">Explore Features</a></div>
+          <div id="features" className="mt-12 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {[{icon:BookOpenCheck,title:"Online Tests",desc:"Take secure exams anytime"},{icon:ChartNoAxesCombined,title:"Track Progress",desc:"Monitor your performance"},{icon:Users,title:"Manage Classroom",desc:"For teachers & admins"},{icon:ShieldCheck,title:"Safe & Secure",desc:"Your data is always protected"}].map(({icon:Icon,title,desc})=><div key={title} className="rounded-2xl border border-white/25 bg-white/85 p-4 text-slate-950 shadow-xl backdrop-blur-xl transition hover:-translate-y-1"><div className="mb-3 grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-violet-500 to-blue-500 text-white"><Icon className="h-5 w-5" /></div><h3 className="text-sm font-bold">{title}</h3><p className="mt-1 text-xs leading-5 text-slate-600">{desc}</p></div>)}
+          </div>
+          <div id="about" className="mt-8 flex flex-wrap items-center gap-x-7 gap-y-3 border-t border-white/15 pt-6 text-sm text-indigo-100/75"><span><strong className="text-white">One platform</strong> for every role</span><span><strong className="text-white">Teacher-led</strong> classrooms</span><span><strong className="text-white">Focused</strong> practice</span></div>
+        </section>
+        <div className="order-1 lg:order-2"><AuthCard activeOption={activeOption} />
+          <div id="community" className="mt-4 rounded-2xl border border-white/20 bg-white/10 p-4 text-white shadow-xl backdrop-blur-2xl"><div className="flex items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-indigo-100/70">Connect with SelfTest</p><p className="mt-1 text-sm font-semibold">Follow our learning community</p></div><div className="flex items-center gap-2"><a aria-label="SelfTest GitHub repository" title="GitHub repository" href="https://github.com/Supriyo0203/SelfTest" target="_blank" rel="noreferrer" className="grid h-9 w-9 place-items-center rounded-xl bg-white/15 hover:bg-white/25"><Github className="h-4 w-4" /></a><span title="Add official LinkedIn URL" className="grid h-9 w-9 place-items-center rounded-xl bg-white/10 text-white/45"><Linkedin className="h-4 w-4" /></span><span title="Add official YouTube URL" className="grid h-9 w-9 place-items-center rounded-xl bg-white/10 text-white/45"><Youtube className="h-4 w-4" /></span><span title="Add official website URL" className="grid h-9 w-9 place-items-center rounded-xl bg-white/10 text-white/45"><Globe2 className="h-4 w-4" /></span></div></div><p className="mt-3 text-[11px] text-indigo-100/60">GitHub is connected. Add official URLs to activate the other social profiles.</p></div>
+        </div>
       </main>
+      <footer className="relative z-10 border-t border-white/15 bg-slate-950/25 px-5 py-5 text-xs text-indigo-100/65 backdrop-blur-xl sm:px-8"><div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3"><span>© {new Date().getFullYear()} SelfTest. All rights reserved.</span><span>Learn · Practise · Excel</span></div></footer>
     </div>
   );
 }
-
 type AccountRole = "student" | "teacher" | "admin";
 
 function routeForRole(role: AccountRole) {
@@ -87,7 +114,7 @@ function routeForRole(role: AccountRole) {
   return "/admin" as const;
 }
 
-function AuthCard() {
+function AuthCard({ activeOption }: { activeOption: LoginOption }) {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [recoveryMode, setRecoveryMode] = useState(false);
@@ -108,15 +135,13 @@ function AuthCard() {
       const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
       if (error) throw error;
       toast.success("If this teacher account exists, a password reset link has been sent to its registered email.");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to send reset email.");
-    } finally { setBusy(false); }
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Unable to send reset email."); }
+    finally { setBusy(false); }
   };
 
   const updateRecoveredPassword = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const password = String(form.get("new_password") || "");
+    const password = String(new FormData(event.currentTarget).get("new_password") || "");
     if (password.length < 6) { toast.error("Password must contain at least 6 characters."); return; }
     setBusy(true);
     try {
@@ -125,9 +150,8 @@ function AuthCard() {
       setRecoveryMode(false);
       toast.success("Password updated. Please sign in with your new password.");
       await supabase.auth.signOut();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to update password.");
-    } finally { setBusy(false); }
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Unable to update password."); }
+    finally { setBusy(false); }
   };
 
   const signIn = async (event: React.FormEvent<HTMLFormElement>, expectedRole?: AccountRole) => {
@@ -151,14 +175,11 @@ function AuthCard() {
       }
       toast.success("Login successful.");
       await navigate({ to: routeForRole(role) });
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to sign in. Please try again.");
-    } finally {
-      setBusy(false);
-    }
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Unable to sign in. Please try again."); }
+    finally { setBusy(false); }
   };
 
-  const signUp = async (event: React.FormEvent<HTMLFormElement>) => {
+  const signUpTeacher = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy) return;
     const formElement = event.currentTarget;
@@ -167,96 +188,47 @@ function AuthCard() {
     const email = String(form.get("email") || "").trim();
     const password = String(form.get("password") || "");
     const subject = String(form.get("subject") || "").trim();
-    if (password.length < 6) {
-      toast.error("Password must contain at least 6 characters.");
-      return;
-    }
-
+    if (password.length < 6) { toast.error("Password must contain at least 6 characters."); return; }
     setBusy(true);
     try {
-      const { data, error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          data: {
-            full_name: name,
-            requested_role: "teacher",
-            subject,
-          },
-        },
-      });
+      const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { full_name: name, requested_role: "teacher", subject } } });
       if (error) throw error;
       if (data.session) await supabase.auth.signOut();
       toast.success("Registration submitted. Your account needs administrator approval before dashboard access.");
       formElement.reset();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to create your account. Please try again.");
-    } finally {
-      setBusy(false);
-    }
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Unable to create your account. Please try again."); }
+    finally { setBusy(false); }
   };
 
-  const submitButton = (label: string) => (
-    <Button className="w-full" variant="hero" type="submit" disabled={busy}>
-      {busy ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Please wait...</> : label}
-    </Button>
-  );
+  const submitButton = (label: string) => <Button className="w-full" variant="hero" type="submit" disabled={busy}>{busy ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Please wait...</> : label}</Button>;
+  const headings: Record<LoginOption, { title: string; subtitle: string }> = {
+    student: { title: "Student Login", subtitle: "Continue your learning journey." },
+    teacher: { title: "Teacher Login", subtitle: "Welcome back to your classroom." },
+    "student-request": { title: "Student Request", subtitle: "Request to join your teacher's classroom." },
+    "teacher-request": { title: "Teacher Request", subtitle: "Apply to create your teacher account." },
+    admin: { title: "Admin Login", subtitle: "Manage your SelfTest platform." },
+  };
+  const heading = headings[activeOption];
 
   return (
-    <div id="auth" className="h-fit rounded-3xl border bg-card p-6 shadow-elegant lg:sticky lg:top-20">
-      <h2 className="text-xl font-bold">Welcome to SelfTest</h2>
-      <p className="mb-5 text-sm text-muted-foreground">Sign in or create your account.</p>
+    <div id="auth" className="selftest-auth-card h-fit rounded-[2rem] border border-white/70 bg-white/90 p-6 shadow-2xl shadow-indigo-950/25 backdrop-blur-2xl dark:border-white/10 dark:bg-slate-950/85 lg:sticky lg:top-6">
+      <div className="mb-5 flex items-center gap-3"><div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-violet-600 to-blue-500 text-white shadow-lg"><GraduationCap className="h-7 w-7" strokeWidth={2.8} aria-hidden="true" /></div><div className="min-w-0"><p className="text-sm font-black tracking-tight text-indigo-700 dark:text-indigo-300">SelfTest</p><p className="text-xl font-extrabold tracking-tight text-slate-950 dark:text-white">{recoveryMode ? "Reset Password" : heading.title}</p><p className="text-xs text-slate-600 dark:text-slate-300">{recoveryMode ? "Choose a new secure password." : heading.subtitle}</p></div></div>
       {recoveryMode ? (
-        <form className="mt-4 space-y-3" onSubmit={updateRecoveredPassword}>
-          <h3 className="font-semibold">Set a new teacher password</h3>
-          <Field label="New password" name="new_password" type="password" placeholder="At least 6 characters" />
-          {submitButton("Update password")}
-        </form>
+        <form className="mt-4 space-y-3" onSubmit={updateRecoveredPassword}><Field label="New password" name="new_password" type="password" placeholder="At least 6 characters" />{submitButton("Update password")}</form>
+      ) : activeOption === "student" ? (
+        <form className="mt-4 space-y-3" onSubmit={(e) => signIn(e, "student")}><Field label="Student email" name="email" type="email" placeholder="you@school.edu" /><Field label="Password" name="password" type="password" placeholder="Your password" />{submitButton("Student sign in")}</form>
+      ) : activeOption === "teacher" ? (
+        <form className="mt-4 space-y-3" onSubmit={(e) => signIn(e, "teacher")}><Field label="Teacher email" name="email" type="email" placeholder="you@school.edu" /><Field label="Password" name="password" type="password" placeholder="Your password" />{submitButton("Teacher sign in")}<button type="button" onClick={sendTeacherReset} disabled={busy} className="w-full text-sm font-medium text-primary underline-offset-4 hover:underline disabled:opacity-50">Forgot teacher password?</button></form>
+      ) : activeOption === "teacher-request" ? (
+        <form className="mt-4 space-y-3" onSubmit={signUpTeacher}><Field label="Full name" name="name" placeholder="Your full name" /><Field label="Teacher email" name="email" type="email" placeholder="you@school.edu" /><Field label="Subject" name="subject" placeholder="Physics" /><Field label="Password" name="password" type="password" placeholder="At least 6 characters" />{submitButton("Submit teacher approval request")}</form>
+      ) : activeOption === "student-request" ? (
+        <div className="mt-4 space-y-3"><div className="rounded-xl border border-indigo-100 bg-indigo-50 p-3 text-xs leading-5 text-indigo-950">Student account requests will be connected to the database later. This screen is a preview only; it will not create an account yet.</div><Field label="Full name" name="student_request_name" placeholder="Your full name" /><Field label="Student email" name="student_request_email" type="email" placeholder="you@school.edu" /><Field label="Teacher ID" name="student_request_teacher_id" placeholder="Teacher ID provided by your teacher" /><Button type="button" className="w-full" variant="hero" disabled>Student request — database setup pending</Button></div>
       ) : (
-        <Tabs defaultValue="student">
-          <TabsList className="grid w-full grid-cols-4">
-            <TabsTrigger value="student">Student login</TabsTrigger>
-            <TabsTrigger value="teacher">Teacher login</TabsTrigger>
-            <TabsTrigger value="request">Teacher request</TabsTrigger>
-            <TabsTrigger value="admin">Admin</TabsTrigger>
-          </TabsList>
-          <TabsContent value="student">
-            <form className="mt-4 space-y-3" onSubmit={(e) => signIn(e, "student")}>
-              <Field label="Student email" name="email" type="email" placeholder="you@school.edu" />
-              <Field label="Password" name="password" type="password" placeholder="Your password" />
-              {submitButton("Student sign in")}
-            </form>
-          </TabsContent>
-          <TabsContent value="teacher">
-            <form className="mt-4 space-y-3" onSubmit={(e) => signIn(e, "teacher")}>
-              <Field label="Teacher email" name="email" type="email" placeholder="you@school.edu" />
-              <Field label="Password" name="password" type="password" placeholder="Your password" />
-              {submitButton("Teacher sign in")}
-              <button type="button" onClick={sendTeacherReset} disabled={busy} className="w-full text-sm font-medium text-primary underline-offset-4 hover:underline disabled:opacity-50">Forgot teacher password?</button>
-            </form>
-          </TabsContent>
-          <TabsContent value="request">
-            <form className="mt-4 space-y-3" onSubmit={signUp}>
-              <Field label="Full name" name="name" placeholder="Your full name" />
-              <Field label="Teacher email" name="email" type="email" placeholder="you@school.edu" />
-              <Field label="Subject" name="subject" placeholder="Physics" />
-              <Field label="Password" name="password" type="password" placeholder="At least 6 characters" />
-              {submitButton("Submit teacher approval request")}
-            </form>
-          </TabsContent>
-          <TabsContent value="admin">
-            <form className="mt-4 space-y-3" onSubmit={(e) => signIn(e, "admin")}>
-              <Field label="Admin email" name="email" type="email" placeholder="admin@selftest.app" />
-              <Field label="Password" name="password" type="password" placeholder="Your admin password" />
-              {submitButton("Admin sign in")}
-            </form>
-          </TabsContent>
-        </Tabs>
+        <form className="mt-4 space-y-3" onSubmit={(e) => signIn(e, "admin")}><Field label="Admin email" name="email" type="email" placeholder="admin@selftest.app" /><Field label="Password" name="password" type="password" placeholder="Your admin password" />{submitButton("Admin sign in")}</form>
       )}
     </div>
   );
 }
-
 function Field({ label, name, type = "text", ...props }: { label: string; name: string } & React.ComponentProps<typeof Input>) {
   const [showPassword, setShowPassword] = useState(false);
   const id = name;
