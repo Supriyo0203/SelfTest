@@ -45,11 +45,19 @@ function Teacher() {
       const user = authData.user;
       if (!user || !active) return;
       const metadata = user.user_metadata ?? {};
-      const fallbackId = "TCH-" + user.id.replace(/-/g, "").slice(0, 8).toUpperCase();
-      const { data: teacherRow } = await (supabase as any).from("teachers").select("employee_id, subject").eq("profile_id", user.id).maybeSingle();
+      // Get the canonical Teacher ID from the database. This creates the
+      // teacher row for an approved teacher if an older account is missing it.
+      const { data: teacherRows, error: teacherIdentityError } = await (supabase as any)
+        .rpc("get_or_create_my_teacher_identity");
       if (!active) return;
-      const teacherId = teacherRow?.employee_id || fallbackId;
-      setIdentity({ id: teacherId, name: metadata.full_name || user.email || "Teacher", subject: teacherRow?.subject || metadata.subject || "Subject not provided" });
+      if (teacherIdentityError || !teacherRows?.[0]?.employee_id) {
+        toast.error(teacherIdentityError?.message || "Unable to load your Teacher ID.");
+        setQueueLoading(false);
+        return;
+      }
+      const teacherRow = teacherRows[0];
+      const teacherId = String(teacherRow.employee_id).trim().toUpperCase();
+      setIdentity({ id: teacherId, name: metadata.full_name || user.email || "Teacher", subject: teacherRow.subject || metadata.subject || "Subject not provided" });
       const { data: requests, error } = await (supabase as any).from("student_requests").select("id, student_user_id, full_name, email, roll_number, class_name, section, status, created_at").eq("teacher_id", teacherId).in("status", ["pending", "approved"]).order("created_at", { ascending: true });
       if (!active) return;
       if (error) toast.error("Unable to load classroom students: " + error.message);
