@@ -4,6 +4,19 @@ import { supabase } from "@/integrations/supabase/client";
 
 type Role = "student" | "teacher" | "admin";
 
+async function hasRole(user: any, expectedRole: Role) {
+  if (!user) return false;
+  // profiles.role is updated in the same approval transaction. Prefer it over
+  // app_metadata, which may be stale in an already-issued auth token.
+  const { data, error } = await (supabase as any)
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .maybeSingle();
+  const resolvedRole = !error ? data?.role || user.app_metadata?.role : user.app_metadata?.role;
+  return resolvedRole === expectedRole;
+}
+
 export function AuthGate({ role, children }: { role: Role; children: ReactNode }) {
   const navigate = useNavigate();
   const [allowed, setAllowed] = useState(false);
@@ -14,27 +27,24 @@ export function AuthGate({ role, children }: { role: Role; children: ReactNode }
     const checkSession = async () => {
       const { data, error } = await supabase.auth.getSession();
       const user = data.session?.user;
-      const actualRole = user?.app_metadata?.role;
+      const permitted = !error && await hasRole(user, role);
       if (!active) return;
-      if (error || !user || actualRole !== role) {
-        setAllowed(false);
-        setChecking(false);
-        await navigate({ to: "/" });
-        return;
-      }
-      setAllowed(true);
+      setAllowed(permitted);
       setChecking(false);
+      if (!permitted) await navigate({ to: "/" });
     };
     void checkSession();
+
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      const actualRole = session?.user.app_metadata?.role;
-      if (!session || actualRole !== role) {
-        setAllowed(false);
-        void navigate({ to: "/" });
-      } else {
-        setAllowed(true);
-      }
+      // Defer the profile lookup until after Supabase finishes its auth callback.
+      void Promise.resolve().then(async () => {
+        const permitted = await hasRole(session?.user, role);
+        if (!active) return;
+        setAllowed(permitted);
+        if (!permitted) void navigate({ to: "/" });
+      });
     });
+
     return () => {
       active = false;
       listener.subscription.unsubscribe();
