@@ -160,19 +160,31 @@ function Student() {
             <section className="space-y-3" aria-label="Classroom status">
               <div className="flex flex-wrap items-center gap-2">
                 {approvedRooms.length > 0 ? (
-                  <span className="inline-flex min-h-10 items-center gap-2 rounded-full bg-emerald-100 px-4 py-2 text-sm font-semibold text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200">
+                  <Link
+                    to="/classroom/$teacherId"
+                    params={{ teacherId: approvedRooms[0].teacher_id }}
+                    aria-label={`Open ${approvedRooms[0].teacher_name}'s classroom`}
+                    className="inline-flex min-h-10 items-center gap-2 rounded-full bg-emerald-100 px-4 py-2 text-sm font-semibold text-emerald-900 shadow-sm transition hover:bg-emerald-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:bg-emerald-950/60 dark:text-emerald-200 dark:hover:bg-emerald-900/70"
+                  >
                     <BadgeCheck className="h-4 w-4 shrink-0" />
                     Verified by {approvedRooms[0].teacher_name}{approvedRooms[0].subject ? ` · ${approvedRooms[0].subject}` : ""}
-                  </span>
+                    <ArrowRight className="ml-1 h-3.5 w-3.5" />
+                  </Link>
                 ) : (
                   <span className="inline-flex min-h-10 items-center gap-2 rounded-full bg-secondary px-4 py-2 text-sm font-semibold text-secondary-foreground">
                     <UserRound className="h-4 w-4" /> No verified teacher yet
                   </span>
                 )}
                 {approvedRooms.length > 1 && (
-                  <span className="rounded-full bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200">
+                  <Link
+                    to="/classroom/$teacherId"
+                    params={{ teacherId: approvedRooms[1].teacher_id }}
+                    aria-label={`Open ${approvedRooms[1].teacher_name}'s classroom`}
+                    className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:bg-emerald-950/50 dark:text-emerald-200 dark:hover:bg-emerald-900/70"
+                  >
                     +{approvedRooms.length - 1} more classroom{approvedRooms.length > 2 ? "s" : ""}
-                  </span>
+                    <ArrowRight className="h-3 w-3" />
+                  </Link>
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-3">
