@@ -167,10 +167,18 @@ function AuthCard({ activeOption }: { activeOption: LoginOption }) {
     try {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
-      const role = data.user.app_metadata?.role as AccountRole | undefined;
+      // The database profile is the approval source of truth. A JWT can briefly
+      // carry older app_metadata after a teacher approves a pending student.
+      const { data: profileRole, error: roleError } = await (supabase as any)
+        .from("profiles")
+        .select("role")
+        .eq("id", data.user.id)
+        .maybeSingle();
+      if (roleError) throw roleError;
+      const role = (profileRole?.role || data.user.app_metadata?.role) as AccountRole | undefined;
       if (!role || !["student", "teacher", "admin"].includes(role)) {
         await supabase.auth.signOut();
-        throw new Error("Your account role has not been approved yet. Please contact the administrator.");
+        throw new Error("Your account role has not been approved yet. If your teacher has just approved your request, please try signing in again in a moment.");
       }
       if (expectedRole && role !== expectedRole) {
         await supabase.auth.signOut();
