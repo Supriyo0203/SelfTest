@@ -104,7 +104,13 @@ function Student() {
     setJoining(true);
     try {
       const { error } = await (supabase as any).rpc("request_to_join_teacher", { p_teacher_id: normalizedId });
-      if (error) throw error;
+      if (error) {
+        const message = error.message || "Unable to submit your classroom request.";
+        if (error.code === "PGRST202" || /request_to_join_teacher.*(not found|schema cache)|could not find the function/i.test(message)) {
+          throw new Error("The multiple-classroom database update is not installed yet. In Supabase SQL Editor, run supabase/migrations/202612260002_multiple_teacher_classrooms.sql, then try again.");
+        }
+        throw new Error(message);
+      }
       toast.success("Your classroom join request has been submitted.");
       setTeacherId("");
       setJoinDialogOpen(false);
@@ -211,7 +217,7 @@ function Student() {
               <p className="mt-4 rounded-2xl bg-muted/50 px-4 py-3 text-sm text-muted-foreground">Your performance insights will appear after you submit exams.</p>
             </Section>
 
-            <Section title="My classrooms" desc="Your teacher-approved classrooms and join requests." action={joinAction}>
+            <Section title="My classrooms" desc="Your teacher-approved classrooms and join requests.">
               {requestsLoading ? (
                 <p className="py-6 text-center text-sm text-muted-foreground">Loading your classrooms...</p>
               ) : classrooms.length === 0 ? (
