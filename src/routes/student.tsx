@@ -171,7 +171,7 @@ function Student() {
                 {profile?.studentId && <IdChip id={profile.studentId} />}
               </div>
               <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 border-t pt-3 text-xs text-muted-foreground">
-                {profile?.phoneNumber && <span>Roll no. {profile.rollNumber}</span>}
+                {profile?.phoneNumber && <span>Phone: {profile.phoneNumber}</span>}
                 {profile?.className && <span>Class {profile.className}</span>}
                 {profile?.section && <span>Section {profile.section}</span>}
                 {!profile?.phoneNumber && !profile?.className && !profile?.section && <span>Student details</span>}
