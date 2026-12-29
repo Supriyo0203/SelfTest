@@ -199,15 +199,16 @@ function AuthCard({ activeOption }: { activeOption: LoginOption }) {
     const email = String(form.get("email") || "").trim();
     const password = String(form.get("password") || "");
     const teacherId = String(form.get("teacher_id") || "").trim().toUpperCase();
-    const rollNumber = String(form.get("roll_number") || "").trim();
+    const phoneNumber = String(form.get("phone_number") || "").trim();
     const className = String(form.get("class_name") || "").trim();
     const section = String(form.get("section") || "").trim();
+    if (!/^\d{10}$/.test(phoneNumber)) { toast.error("Enter a valid 10-digit phone number."); return; }
     if (password.length < 6) { toast.error("Password must contain at least 6 characters."); return; }
     setBusy(true);
     try {
       const { error } = await supabase.auth.signUp({
         email, password,
-        options: { data: { full_name: name, requested_role: "student", teacher_id: teacherId, roll_number: rollNumber, class_name: className, section } },
+        options: { data: { full_name: name, requested_role: "student", teacher_id: teacherId, phone_number: phoneNumber, class_name: className, section } },
       });
       if (error) throw error;
       toast.success("Student request submitted. You can sign in after your teacher approves it.");
@@ -264,7 +265,7 @@ function AuthCard({ activeOption }: { activeOption: LoginOption }) {
           <Field label="Student email" name="email" type="email" placeholder="you@school.edu" />
           <Field label="Create password" name="password" type="password" placeholder="At least 6 characters" />
           <Field label="Teacher ID" name="teacher_id" placeholder="Example: TCH-XXXXXXXX" />
-          <div className="grid grid-cols-2 gap-3"><Field label="Roll number" name="roll_number" placeholder="Your roll number" /><Field label="Class" name="class_name" placeholder="e.g. 12" /></div>
+          <div className="grid grid-cols-2 gap-3"><Field label="Phone number" name="phone_number" type="tel" inputMode="numeric" maxLength={10} pattern="[0-9]{10}" placeholder="10-digit phone number" /><Field label="Class" name="class_name" placeholder="e.g. 12" /></div>
           <Field label="Section" name="section" placeholder="e.g. A" />
           <p className="text-xs leading-5 text-muted-foreground">Your request will be sent to the teacher linked to this ID. Dashboard access starts only after approval.</p>
           {submitButton("Create account & request to join")}
