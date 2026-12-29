@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { AuthGate } from "@/components/selftest/AuthGate";
 import { useEffect, useMemo, useState } from "react";
 import { Users, GraduationCap, Clock, Radio, AlertTriangle, Search, Check, Ban, Trash2, Eye } from "lucide-react";
-import { AnnouncementBoard, StorageManager, PersonDialog, useDoubtExpiry } from "@/components/selftest/Community";
+import { AnnouncementBoard, StorageManager, useDoubtExpiry } from "@/components/selftest/Community";
 import { AppHeader, IdChip, Kpi, Section } from "@/components/selftest/AppHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -190,24 +190,33 @@ function Admin() {
         <StorageManager />
         <AnnouncementBoard me={{ id: "ADMIN", name: "Platform Admin", role: "admin" }} canPost desc="Your posts notify every teacher. Teachers can comment." />
       </main>
-      <PersonDialog id={person} onClose={() => setPerson(null)} extra={(() => {
-        const selected = list.find((u) => u.id === person);
-        if (!selected) return null;
-        return (
-          <dl className="mt-3 grid grid-cols-[100px_1fr] gap-y-2 border-t pt-3 text-sm">
-            <dt className="text-muted-foreground">Role</dt><dd className="capitalize">{selected.role}</dd>
-            <dt className="text-muted-foreground">Email</dt><dd>{selected.email}</dd>
-            {selected.role === "student" ? <>
-              <dt className="text-muted-foreground">Phone number</dt><dd>{selected.phone_number}</dd>
-              <dt className="text-muted-foreground">Class</dt><dd>{selected.class_name}</dd>
-              <dt className="text-muted-foreground">Section</dt><dd>{selected.section}</dd>
-            </> : <>
-              <dt className="text-muted-foreground">Subject</dt><dd>{selected.subject || "—"}</dd>
-            </>}
-            <dt className="text-muted-foreground">Status</dt><dd className="capitalize">{selected.status}</dd>
-          </dl>
-        );
-      })()} />
+      <Dialog open={!!person} onOpenChange={(open) => !open && setPerson(null)}>
+        <DialogContent>
+          {(() => {
+            const selected = list.find((u) => u.id === person);
+            if (!selected) return null;
+            return <>
+              <DialogHeader>
+                <DialogTitle>{selected.name}</DialogTitle>
+                <DialogDescription>{selected.id}</DialogDescription>
+              </DialogHeader>
+              <dl className="grid grid-cols-[110px_1fr] gap-y-3 text-sm">
+                <dt className="text-muted-foreground">Role</dt><dd className="capitalize">{selected.role}</dd>
+                <dt className="text-muted-foreground">Email</dt><dd className="break-all">{selected.email}</dd>
+                {selected.role === "student" ? <>
+                  <dt className="text-muted-foreground">Phone number</dt><dd>{selected.phone_number || "—"}</dd>
+                  <dt className="text-muted-foreground">Class</dt><dd>{selected.class_name || "—"}</dd>
+                  <dt className="text-muted-foreground">Section</dt><dd>{selected.section || "—"}</dd>
+                </> : <>
+                  <dt className="text-muted-foreground">Subject</dt><dd>{selected.subject || "—"}</dd>
+                </>}
+                <dt className="text-muted-foreground">Status</dt><dd className="capitalize">{selected.status}</dd>
+                <dt className="text-muted-foreground">Joined</dt><dd>{selected.joined}</dd>
+              </dl>
+            </>;
+          })()}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
