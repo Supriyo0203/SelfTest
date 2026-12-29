@@ -9,7 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { exams, leaderboard, violations, updateExam, type Material } from "@/lib/mock-data";
 import { useCommunity, addNote, deleteNote, toggleNote, deleteStorageItem, refreshExams } from "@/lib/community-store";
-import { AnnouncementBoard, TeacherDoubts, PersonDialog, useDoubtExpiry } from "@/components/selftest/Community";
+import { AnnouncementBoard, TeacherDoubts, useDoubtExpiry } from "@/components/selftest/Community";
 import { toast } from "sonner";
 import { UploadNoteDialog, ExamBuilder, LiveMonitor } from "@/components/selftest/TeacherTools";
 import { FolderOpen, FolderPlus } from "lucide-react";
@@ -73,7 +73,7 @@ function Teacher() {
   const { notes } = useCommunity();
   useDoubtExpiry();
   const [copied, setCopied] = useState(false);
-  const [person, setPerson] = useState<string | null>(null);
+  const [person, setPerson] = useState<{ id: string; studentId: string; name: string; email: string; phone_number: string; class_name: string; section: string; requested: string } | null>(null);
   const [folders, setFolders] = useState(() => Array.from(new Set(notes.map((m) => m.folder ?? "General"))));
   const [folder, setFolder] = useState("all");
   const refresh = refreshExams;
@@ -134,7 +134,7 @@ function Teacher() {
               {queue.map((s) => (
                 <div key={s.id} className="flex items-center gap-3 rounded-2xl border-2 p-3 transition hover:border-primary">
                   <div className="min-w-0 flex-1"><p className="font-medium">{s.name}</p><p className="text-xs text-muted-foreground">{s.email} · Phone {s.phone_number || "—"} · Class {s.class_name}-{s.section}</p><div className="text-xs text-muted-foreground">{s.requested}</div></div>
-                  <Button size="sm" variant="ghost" aria-label={`View ${s.name} details`} onClick={() => setPerson(s.id)}><Eye className="h-4 w-4" /></Button>
+                  <Button size="sm" variant="ghost" aria-label={`View ${s.name} details`} onClick={() => setPerson(s)}><Eye className="h-4 w-4" /></Button>
                   <Button size="sm" variant="success" onClick={() => decide(s.id, true)}><Check className="h-4 w-4" />Approve</Button>
                   <Button size="sm" variant="softDanger" aria-label="Reject" onClick={() => decide(s.id, false)}><X className="h-4 w-4" /></Button>
                 </div>
@@ -251,7 +251,20 @@ function Teacher() {
           <TeacherDoubts teacherId={currentTeacher.id} />
         </div>
       </main>
-      <PersonDialog id={person} onClose={() => setPerson(null)} />
+      <Dialog open={!!person} onOpenChange={(open) => !open && setPerson(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>{person?.name || "Student details"}</DialogTitle></DialogHeader>
+          {person && <dl className="grid grid-cols-[110px_1fr] gap-y-3 text-sm">
+            <dt className="text-muted-foreground">Student ID</dt><dd className="break-all">{person.studentId}</dd>
+            <dt className="text-muted-foreground">Request ID</dt><dd className="break-all">{person.id}</dd>
+            <dt className="text-muted-foreground">Email</dt><dd className="break-all">{person.email || "—"}</dd>
+            <dt className="text-muted-foreground">Phone</dt><dd>{person.phone_number || "—"}</dd>
+            <dt className="text-muted-foreground">Class</dt><dd>{person.class_name || "—"}</dd>
+            <dt className="text-muted-foreground">Section</dt><dd>{person.section || "—"}</dd>
+            <dt className="text-muted-foreground">Requested</dt><dd>{person.requested}</dd>
+          </dl>}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
