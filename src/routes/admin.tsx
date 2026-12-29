@@ -122,7 +122,7 @@ function Admin() {
         </div>
         <p className="-mt-3 text-sm text-muted-foreground">Tap any card to see what it means and who is in it.</p>
         <KpiDialog kind={kpi} list={list} onClose={() => setKpi(null)} onApprove={(id) => set(id, "active")} />
-        <Section title="User management" desc="Live teacher accounts from Supabase.">
+        <Section title="User management" desc="Live teacher and student accounts from Supabase.">
           <div className="mb-4 flex flex-wrap gap-2">
             <div className="relative min-w-56 flex-1">
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -190,7 +190,24 @@ function Admin() {
         <StorageManager />
         <AnnouncementBoard me={{ id: "ADMIN", name: "Platform Admin", role: "admin" }} canPost desc="Your posts notify every teacher. Teachers can comment." />
       </main>
-      <PersonDialog id={person} onClose={() => setPerson(null)} />
+      <PersonDialog id={person} onClose={() => setPerson(null)} extra={(() => {
+        const selected = list.find((u) => u.id === person);
+        if (!selected) return null;
+        return (
+          <dl className="mt-3 grid grid-cols-[100px_1fr] gap-y-2 border-t pt-3 text-sm">
+            <dt className="text-muted-foreground">Role</dt><dd className="capitalize">{selected.role}</dd>
+            <dt className="text-muted-foreground">Email</dt><dd>{selected.email}</dd>
+            {selected.role === "student" ? <>
+              <dt className="text-muted-foreground">Roll number</dt><dd>{selected.roll_number}</dd>
+              <dt className="text-muted-foreground">Class</dt><dd>{selected.class_name}</dd>
+              <dt className="text-muted-foreground">Section</dt><dd>{selected.section}</dd>
+            </> : <>
+              <dt className="text-muted-foreground">Subject</dt><dd>{selected.subject || "—"}</dd>
+            </>}
+            <dt className="text-muted-foreground">Status</dt><dd className="capitalize">{selected.status}</dd>
+          </dl>
+        );
+      })()} />
     </div>
   );
 }
