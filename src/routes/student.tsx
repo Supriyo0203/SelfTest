@@ -37,6 +37,7 @@ function Student() {
   const [loadError, setLoadError] = useState("");
   const [classrooms, setClassrooms] = useState<Classroom[]>([]);
   const [joinDialogOpen, setJoinDialogOpen] = useState(false);
+  const [moreClassroomsOpen, setMoreClassroomsOpen] = useState(false);
   const [teacherId, setTeacherId] = useState("");
   const [joining, setJoining] = useState(false);
 
@@ -159,6 +160,22 @@ function Student() {
           <div role="alert" className="rounded-3xl border-2 border-destructive bg-card p-5 text-sm text-destructive shadow-card">{loadError}</div>
         ) : (
           <>
+            <section className="rounded-3xl border border-border bg-card/80 p-4 shadow-sm sm:p-5" aria-label="Student information">
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-secondary text-primary"><GraduationCap className="h-5 w-5" /></div>
+                <div className="min-w-0 flex-1">
+                  <p className="font-bold">{profile?.name || "Student"}</p>
+                  <p className="truncate text-sm text-muted-foreground">{profile?.email}</p>
+                </div>
+                {profile?.studentId && <IdChip id={profile.studentId} />}
+              </div>
+              <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 border-t pt-3 text-xs text-muted-foreground">
+                {profile?.rollNumber && <span>Roll no. {profile.rollNumber}</span>}
+                {profile?.className && <span>Class {profile.className}</span>}
+                {profile?.section && <span>Section {profile.section}</span>}
+                {!profile?.rollNumber && !profile?.className && !profile?.section && <span>Student details</span>}
+              </div>
+            </section>
             <section className="space-y-3" aria-label="Classroom status">
               <div className="flex flex-wrap items-center gap-2">
                 {approvedRooms.length > 0 ? (
@@ -178,25 +195,46 @@ function Student() {
                   </span>
                 )}
                 {approvedRooms.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const nextClassroom = approvedRooms[1];
-                      if (!nextClassroom?.teacher_id) {
-                        toast.error("This classroom is missing its teacher ID. Please contact your teacher.");
-                        return;
-                      }
-                      void navigate({
-                        to: "/classroom/$teacherId",
-                        params: { teacherId: nextClassroom.teacher_id },
-                      });
-                    }}
-                    aria-label={`Open ${approvedRooms[1].teacher_name}'s classroom`}
-                    className="inline-flex min-h-10 items-center gap-1 rounded-full bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:bg-emerald-950/50 dark:text-emerald-200 dark:hover:bg-emerald-900/70"
-                  >
-                    +{approvedRooms.length - 1} more classroom{approvedRooms.length > 2 ? "s" : ""}
-                    <ArrowRight className="h-3 w-3" />
-                  </button>
+                  <Dialog open={moreClassroomsOpen} onOpenChange={setMoreClassroomsOpen}>
+                    <DialogTrigger asChild>
+                      <button
+                        type="button"
+                        aria-label={`Show ${approvedRooms.length - 1} more classrooms`}
+                        className="inline-flex min-h-10 items-center gap-1 rounded-full bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:bg-emerald-950/50 dark:text-emerald-200 dark:hover:bg-emerald-900/70"
+                      >
+                        +{approvedRooms.length - 1} more classroom{approvedRooms.length > 2 ? "s" : ""}
+                        <ArrowRight className="h-3 w-3" />
+                      </button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>Your other classrooms</DialogTitle>
+                        <DialogDescription>Select a classroom to open its notes, exams and study materials.</DialogDescription>
+                      </DialogHeader>
+                      <div className="max-h-[60vh] space-y-2 overflow-y-auto">
+                        {approvedRooms.slice(1).map((room) => (
+                          <Button
+                            key={room.request_id}
+                            asChild
+                            variant="outline"
+                            className="h-auto w-full justify-between rounded-xl px-4 py-3 text-left"
+                            onClick={() => setMoreClassroomsOpen(false)}
+                          >
+                            <Link
+                              to="/classroom/$teacherId"
+                              params={{ teacherId: room.teacher_id }}
+                            >
+                              <span className="min-w-0">
+                                <span className="block truncate font-semibold">{room.teacher_name}</span>
+                                <span className="block text-xs text-muted-foreground">{room.subject || "Classroom"}</span>
+                              </span>
+                              <ArrowRight className="ml-3 h-4 w-4 shrink-0" />
+                            </Link>
+                          </Button>
+                        ))}
+                      </div>
+                    </DialogContent>
+                  </Dialog>
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-3">
@@ -227,23 +265,7 @@ function Student() {
               <EmptyState icon={<BookOpen className="h-6 w-6" />} title="Your study notes will appear here" text="Open an approved classroom to view the notes and study materials shared by that teacher." />
             </Section>
 
-            <section className="rounded-3xl border border-border bg-card/70 p-4 sm:p-5">
-              <div className="flex items-center gap-3">
-                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-secondary text-primary"><GraduationCap className="h-5 w-5" /></div>
-                <div className="min-w-0 flex-1">
-                  <p className="font-bold">{profile?.name || "Student"}</p>
-                  <p className="truncate text-sm text-muted-foreground">{profile?.email}</p>
-                </div>
-                {profile?.studentId && <IdChip id={profile.studentId} />}
-              </div>
-              {(profile?.rollNumber || profile?.className || profile?.section) && (
-                <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 border-t pt-3 text-xs text-muted-foreground">
-                  {profile.rollNumber && <span>Roll no. {profile.rollNumber}</span>}
-                  {profile.className && <span>Class {profile.className}</span>}
-                  {profile.section && <span>Section {profile.section}</span>}
-                </div>
-              )}
-            </section>
+
           </>
         )}
       </main>
