@@ -35,8 +35,8 @@ const perms: { key: keyof Pick<Material, "available" | "download" | "share" | "a
 
 function Teacher() {
   const [identity, setIdentity] = useState({ id: "TCH-...", name: "Loading teacher...", subject: "Subject" });
-  const [queue, setQueue] = useState<Array<{ id: string; studentId: string; name: string; email: string; roll_number: string; class_name: string; section: string; requested: string }>>([]);
-  const [enrolled, setEnrolled] = useState<Array<{ id: string; studentId: string; name: string; email: string; roll_number: string; class_name: string; section: string; requested: string }>>([]);
+  const [queue, setQueue] = useState<Array<{ id: string; studentId: string; name: string; email: string; phone_number: string; class_name: string; section: string; requested: string }>>([]);
+  const [enrolled, setEnrolled] = useState<Array<{ id: string; studentId: string; name: string; email: string; phone_number: string; class_name: string; section: string; requested: string }>>([]);
   const [queueLoading, setQueueLoading] = useState(true);
   useEffect(() => {
     let active = true;
@@ -58,10 +58,10 @@ function Teacher() {
       const teacherRow = teacherRows[0];
       const teacherId = String(teacherRow.employee_id).trim().toUpperCase();
       setIdentity({ id: teacherId, name: metadata.full_name || user.email || "Teacher", subject: teacherRow.subject || metadata.subject || "Subject not provided" });
-      const { data: requests, error } = await (supabase as any).from("student_requests").select("id, student_user_id, full_name, email, roll_number, class_name, section, status, created_at").eq("teacher_id", teacherId).in("status", ["pending", "approved"]).order("created_at", { ascending: true });
+      const { data: requests, error } = await (supabase as any).from("student_requests").select("id, student_user_id, full_name, email, phone_number, class_name, section, status, created_at").eq("teacher_id", teacherId).in("status", ["pending", "approved"]).order("created_at", { ascending: true });
       if (!active) return;
       if (error) toast.error("Unable to load classroom students: " + error.message);
-      const mapped = (requests || []).map((request: any) => ({ id: request.id, studentId: request.student_user_id, name: request.full_name, email: request.email, roll_number: request.roll_number, class_name: request.class_name, section: request.section, requested: new Date(request.created_at).toLocaleString() }));
+      const mapped = (requests || []).map((request: any) => ({ id: request.id, studentId: request.student_user_id, name: request.full_name, email: request.email, phone_number: request.phone_number ? String(request.phone_number) : "", class_name: request.class_name, section: request.section, requested: new Date(request.created_at).toLocaleString() }));
       setQueue(mapped.filter((request: any) => (requests || []).find((row: any) => row.id === request.id)?.status === "pending"));
       setEnrolled(mapped.filter((request: any) => (requests || []).find((row: any) => row.id === request.id)?.status === "approved"));
       setQueueLoading(false);
@@ -133,7 +133,7 @@ function Teacher() {
               {queueLoading && <p className="py-4 text-center text-sm text-muted-foreground">Loading student requests...</p>}
               {queue.map((s) => (
                 <div key={s.id} className="flex items-center gap-3 rounded-2xl border-2 p-3 transition hover:border-primary">
-                  <div className="min-w-0 flex-1"><p className="font-medium">{s.name}</p><p className="text-xs text-muted-foreground">{s.email} · Roll {s.roll_number} · Class {s.class_name}-{s.section}</p><div className="text-xs text-muted-foreground">{s.requested}</div></div>
+                  <div className="min-w-0 flex-1"><p className="font-medium">{s.name}</p><p className="text-xs text-muted-foreground">{s.email} · Phone {s.phone_number || "—"} · Class {s.class_name}-{s.section}</p><div className="text-xs text-muted-foreground">{s.requested}</div></div>
                   <Button size="sm" variant="ghost" aria-label={`View ${s.name} details`} onClick={() => setPerson(s.id)}><Eye className="h-4 w-4" /></Button>
                   <Button size="sm" variant="success" onClick={() => decide(s.id, true)}><Check className="h-4 w-4" />Approve</Button>
                   <Button size="sm" variant="softDanger" aria-label="Reject" onClick={() => decide(s.id, false)}><X className="h-4 w-4" /></Button>
@@ -204,7 +204,7 @@ function Teacher() {
                     <div className="col-span-2 min-w-0">
                       <p className="break-all font-mono font-semibold">STU-{student.studentId.replace(/-/g, "").slice(0, 8).toUpperCase()}</p>
                     </div>
-                    <p className="min-w-0 break-words text-muted-foreground">Roll: {student.roll_number || "—"}</p>
+                    <p className="min-w-0 break-words text-muted-foreground">Phone: {student.phone_number || "—"}</p>
                     <p className="min-w-0 break-words text-muted-foreground">Class: {student.class_name || "—"}</p>
                     <p className="col-span-2 min-w-0 break-words text-muted-foreground">Section: {student.section || "—"}</p>
                   </div>
