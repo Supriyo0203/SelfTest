@@ -122,6 +122,7 @@ function Student() {
 
   const pendingRooms = classrooms.filter((room) => room.status === "pending");
   const approvedRooms = classrooms.filter((room) => room.status === "approved");
+  const rejectedRooms = classrooms.filter((room) => room.status === "rejected");
 
   const joinAction = (
     <Dialog open={joinDialogOpen} onOpenChange={setJoinDialogOpen}>
@@ -240,10 +241,22 @@ function Student() {
               <div className="flex flex-wrap items-center gap-3">
                 {pendingRooms.length > 0 && (
                   <span className="inline-flex min-h-10 items-center gap-2 rounded-full bg-amber-100 px-4 py-2 text-sm font-semibold text-amber-950 dark:bg-amber-950/60 dark:text-amber-200">
-                    <Clock3 className="h-4 w-4" /> Awaiting {pendingRooms[0].teacher_id}
+                    <Clock3 className="h-4 w-4" /> Awaiting {pendingRooms[0].teacher_name}
                     {pendingRooms.length > 1 ? ` +${pendingRooms.length - 1}` : ""}
                   </span>
                 )}
+                {rejectedRooms.map((room) => (
+                  <span
+                    key={room.request_id}
+                    role="status"
+                    className="inline-flex min-h-10 items-center gap-2 rounded-full border border-red-200 bg-red-50 px-4 py-2 text-sm font-semibold text-red-800 dark:border-red-900/70 dark:bg-red-950/50 dark:text-red-200"
+                    title={`Your request to join ${room.teacher_name}'s classroom was rejected.`}
+                  >
+                    <span aria-hidden="true" className="grid h-4 w-4 place-items-center rounded-full border border-current text-[10px]">×</span>
+                    Rejected by {room.teacher_name}
+                    {room.subject ? ` · ${room.subject}` : ""}
+                  </span>
+                ))}
                 {joinAction}
               </div>
             </section>
