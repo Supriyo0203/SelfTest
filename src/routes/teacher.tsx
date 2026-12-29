@@ -188,9 +188,9 @@ function Teacher() {
               {enrolled.map((student) => (
                 <div
                   key={student.id}
-                  className="flex min-w-0 flex-col gap-3 rounded-xl border-2 bg-card p-3 sm:flex-row sm:items-center sm:gap-4 sm:p-4"
+                  className="flex w-full min-w-0 flex-col gap-3 rounded-xl border-2 bg-card p-3 sm:p-4 lg:flex-row lg:items-center lg:gap-4"
                 >
-                  <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex w-full min-w-0 items-center gap-3 lg:flex-1">
                     <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-bold text-primary">
                       {student.name.slice(0, 1).toUpperCase()}
                     </div>
@@ -198,17 +198,16 @@ function Teacher() {
                       <p className="break-words font-semibold leading-snug">{student.name}</p>
                       <p className="break-all text-xs text-muted-foreground">{student.email}</p>
                     </div>
-                    <Badge variant="success" className="shrink-0 sm:hidden">Joined</Badge>
+                    <Badge variant="success" className="shrink-0">Joined</Badge>
                   </div>
-                  <div className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-2 border-t pt-3 text-xs sm:ml-auto sm:min-w-[230px] sm:border-0 sm:pt-0 sm:text-right">
-                    <div className="col-span-2 min-w-0 sm:col-span-2">
+                  <div className="grid w-full min-w-0 grid-cols-2 gap-x-3 gap-y-2 border-t pt-3 text-xs sm:grid-cols-4 lg:w-[min(100%,340px)] lg:grid-cols-2 lg:shrink-0">
+                    <div className="col-span-2 min-w-0">
                       <p className="break-all font-mono font-semibold">STU-{student.studentId.replace(/-/g, "").slice(0, 8).toUpperCase()}</p>
                     </div>
                     <p className="min-w-0 break-words text-muted-foreground">Roll: {student.roll_number || "—"}</p>
                     <p className="min-w-0 break-words text-muted-foreground">Class: {student.class_name || "—"}</p>
-                    <p className="col-span-2 min-w-0 break-words text-muted-foreground sm:col-span-2">Section: {student.section || "—"}</p>
+                    <p className="col-span-2 min-w-0 break-words text-muted-foreground">Section: {student.section || "—"}</p>
                   </div>
-                  <Badge variant="success" className="hidden shrink-0 sm:inline-flex">Joined</Badge>
                 </div>
               ))}
             </div>
