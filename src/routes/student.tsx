@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
   BadgeCheck,
@@ -31,6 +31,7 @@ type StudentProfile = { name: string; email: string; studentId: string | null; r
 type Classroom = { request_id: string; teacher_id: string; teacher_name: string; subject: string; status: "pending" | "approved" | "rejected"; created_at: string };
 
 function Student() {
+  const navigate = useNavigate();
   const [profile, setProfile] = useState<StudentProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -177,15 +178,25 @@ function Student() {
                   </span>
                 )}
                 {approvedRooms.length > 1 && (
-                  <Link
-                    to="/classroom/$teacherId"
-                    params={{ teacherId: approvedRooms[1].teacher_id }}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextClassroom = approvedRooms[1];
+                      if (!nextClassroom?.teacher_id) {
+                        toast.error("This classroom is missing its teacher ID. Please contact your teacher.");
+                        return;
+                      }
+                      void navigate({
+                        to: "/classroom/$teacherId",
+                        params: { teacherId: nextClassroom.teacher_id },
+                      });
+                    }}
                     aria-label={`Open ${approvedRooms[1].teacher_name}'s classroom`}
-                    className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:bg-emerald-950/50 dark:text-emerald-200 dark:hover:bg-emerald-900/70"
+                    className="inline-flex min-h-10 items-center gap-1 rounded-full bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 dark:bg-emerald-950/50 dark:text-emerald-200 dark:hover:bg-emerald-900/70"
                   >
                     +{approvedRooms.length - 1} more classroom{approvedRooms.length > 2 ? "s" : ""}
                     <ArrowRight className="h-3 w-3" />
-                  </Link>
+                  </button>
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-3">
