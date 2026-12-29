@@ -10,7 +10,6 @@ import {
   Clock3,
   ArrowRight,
   LockKeyhole,
-  Users,
   Mail,
   UserRound,
 } from "lucide-react";
@@ -36,17 +35,14 @@ function Student() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [classrooms, setClassrooms] = useState<Classroom[]>([]);
-  const [requestsLoading, setRequestsLoading] = useState(false);
   const [joinDialogOpen, setJoinDialogOpen] = useState(false);
   const [teacherId, setTeacherId] = useState("");
   const [joining, setJoining] = useState(false);
 
   const loadClassrooms = useCallback(async () => {
-    setRequestsLoading(true);
     const { data, error } = await (supabase as any).rpc("get_my_student_classrooms");
     if (error) toast.error("Unable to load classrooms: " + error.message);
     else setClassrooms((data || []) as Classroom[]);
-    setRequestsLoading(false);
   }, []);
 
   useEffect(() => {
@@ -124,7 +120,6 @@ function Student() {
 
   const pendingRooms = classrooms.filter((room) => room.status === "pending");
   const approvedRooms = classrooms.filter((room) => room.status === "approved");
-  const rejectedRooms = classrooms.filter((room) => room.status === "rejected");
 
   const joinAction = (
     <Dialog open={joinDialogOpen} onOpenChange={setJoinDialogOpen}>
@@ -217,38 +212,6 @@ function Student() {
               <p className="mt-4 rounded-2xl bg-muted/50 px-4 py-3 text-sm text-muted-foreground">Your performance insights will appear after you submit exams.</p>
             </Section>
 
-            <Section title="My classrooms" desc="Your teacher-approved classrooms and join requests.">
-              {requestsLoading ? (
-                <p className="py-6 text-center text-sm text-muted-foreground">Loading your classrooms...</p>
-              ) : classrooms.length === 0 ? (
-                <EmptyState icon={<Users className="h-6 w-6" />} title="No classrooms joined yet" text="Use “Enroll with another teacher” and enter the Teacher ID to request access." />
-              ) : (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {classrooms.map((room) => (
-                    <article key={room.request_id} className="rounded-2xl border border-border bg-background/80 p-4 transition hover:border-primary/60 hover:shadow-md">
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="font-semibold">{room.status === "approved" ? room.teacher_name : "Teacher classroom request"}</p>
-                          <p className="mt-1 text-sm text-muted-foreground">{room.status === "approved" ? room.subject : room.teacher_id}</p>
-                        </div>
-                        <StatusPill status={room.status} />
-                      </div>
-                      {room.status === "approved" ? (
-                        <Button asChild className="mt-4 w-full rounded-full" variant="outline">
-                          <Link to="/classroom/$teacherId" params={{ teacherId: room.teacher_id }}>Open classroom <ArrowRight className="h-4 w-4" /></Link>
-                        </Button>
-                      ) : (
-                        <p className="mt-4 text-xs text-muted-foreground">
-                          {room.status === "pending" ? "Request sent" : "Request not approved"} · {new Date(room.created_at).toLocaleDateString()}
-                        </p>
-                      )}
-                    </article>
-                  ))}
-                </div>
-              )}
-              {rejectedRooms.length > 0 && <p className="mt-3 text-xs text-muted-foreground">{rejectedRooms.length} request{rejectedRooms.length > 1 ? "s were" : " was"} not approved. You can request to join another teacher.</p>}
-            </Section>
-
             <Section title="Classroom notes" desc="Study materials shared by your approved teachers.">
               <EmptyState icon={<BookOpen className="h-6 w-6" />} title="Your study notes will appear here" text="Open an approved classroom to view the notes and study materials shared by that teacher." />
             </Section>
@@ -275,16 +238,6 @@ function Student() {
       </main>
     </div>
   );
-}
-
-function StatusPill({ status }: { status: Classroom["status"] }) {
-  const styles = {
-    approved: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200",
-    pending: "bg-amber-100 text-amber-950 dark:bg-amber-950/60 dark:text-amber-200",
-    rejected: "bg-muted text-muted-foreground",
-  };
-  const labels = { approved: "Verified", pending: "Awaiting approval", rejected: "Not approved" };
-  return <span className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold ${styles[status]}`}>{labels[status]}</span>;
 }
 
 function Metric({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
