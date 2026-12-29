@@ -32,7 +32,7 @@ export const Route = createFileRoute("/admin")({
 const statusBadge = { active: "success", pending: "warning", suspended: "danger" } as const;
 
 type TeacherRequest = { id: string; auth_user_id: string | null; full_name: string; email: string; subject: string | null; status: string; created_at: string };
-type AdminUser = { id: string; name: string; role: "teacher" | "student"; status: Status; joined: string; email: string; subject?: string; roll_number?: string; class_name?: string; section?: string };
+type AdminUser = { id: string; name: string; role: "teacher" | "student"; status: Status; joined: string; email: string; subject?: string; phone_number?: string; class_name?: string; section?: string };
 
 function Admin() {
   const [teacherRequests, setTeacherRequests] = useState<TeacherRequest[]>([]);
@@ -64,7 +64,7 @@ function Admin() {
 
     const studentUsers: AdminUser[] = (studentData ?? []).map((student: {
       student_id: string; full_name: string | null; email: string | null;
-      roll_number: string | null; class_name: string | null; section: string | null;
+      phone_number: number | string | null; class_name: string | null; section: string | null;
       status: string; joined_at: string | null;
     }) => ({
       id: student.student_id,
@@ -72,7 +72,7 @@ function Admin() {
       email: student.email || "—",
       role: "student",
       status: student.status === "pending" ? "pending" : student.status === "rejected" ? "suspended" : "active",
-      roll_number: student.roll_number || "—",
+      phone_number: student.phone_number == null ? "—" : String(student.phone_number),
       class_name: student.class_name || "—",
       section: student.section || "—",
       joined: student.joined_at ? new Date(student.joined_at).toLocaleDateString() : "—",
@@ -134,7 +134,7 @@ function Admin() {
               <SelectContent><SelectItem value="all">All statuses</SelectItem><SelectItem value="active">Active</SelectItem><SelectItem value="pending">Pending</SelectItem><SelectItem value="suspended">Suspended</SelectItem></SelectContent></Select>
           </div>
           <Table>
-            <TableHeader><TableRow><TableHead>ID</TableHead><TableHead>Name</TableHead><TableHead>Email</TableHead><TableHead>Subject</TableHead><TableHead>Roll No.</TableHead><TableHead>Class</TableHead><TableHead>Section</TableHead><TableHead>Role</TableHead><TableHead>Status</TableHead><TableHead>Joined</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
+            <TableHeader><TableRow><TableHead>ID</TableHead><TableHead>Name</TableHead><TableHead>Email</TableHead><TableHead>Subject</TableHead><TableHead>Phone number</TableHead><TableHead>Class</TableHead><TableHead>Section</TableHead><TableHead>Role</TableHead><TableHead>Status</TableHead><TableHead>Joined</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
             <TableBody>
               {rows.map((u) => (
                 <TableRow key={u.id}>
@@ -142,7 +142,7 @@ function Admin() {
                   <TableCell className="font-medium"><button className="underline-offset-2 hover:underline" onClick={() => setPerson(u.id)}>{u.name}</button></TableCell>
                   <TableCell className="text-sm">{u.email}</TableCell>
                   <TableCell className="text-sm">{u.role === "teacher" ? u.subject || "—" : "—"}</TableCell>
-                  <TableCell className="text-sm">{u.role === "student" ? u.roll_number || "—" : "—"}</TableCell>
+                  <TableCell className="text-sm">{u.role === "student" ? u.phone_number || "—" : "—"}</TableCell>
                   <TableCell className="text-sm">{u.role === "student" ? u.class_name || "—" : "—"}</TableCell>
                   <TableCell className="text-sm">{u.role === "student" ? u.section || "—" : "—"}</TableCell>
                   <TableCell className="capitalize">{u.role}</TableCell>
@@ -198,7 +198,7 @@ function Admin() {
             <dt className="text-muted-foreground">Role</dt><dd className="capitalize">{selected.role}</dd>
             <dt className="text-muted-foreground">Email</dt><dd>{selected.email}</dd>
             {selected.role === "student" ? <>
-              <dt className="text-muted-foreground">Roll number</dt><dd>{selected.roll_number}</dd>
+              <dt className="text-muted-foreground">Phone number</dt><dd>{selected.phone_number}</dd>
               <dt className="text-muted-foreground">Class</dt><dd>{selected.class_name}</dd>
               <dt className="text-muted-foreground">Section</dt><dd>{selected.section}</dd>
             </> : <>
