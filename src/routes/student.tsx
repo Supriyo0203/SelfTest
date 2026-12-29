@@ -27,7 +27,7 @@ export const Route = createFileRoute("/student")({
   component: () => <AuthGate role="student"><Student /></AuthGate>,
 });
 
-type StudentProfile = { name: string; email: string; studentId: string | null; rollNumber: string | null; className: string | null; section: string | null };
+type StudentProfile = { name: string; email: string; studentId: string | null; phoneNumber: string | null; className: string | null; section: string | null };
 type Classroom = { request_id: string; teacher_id: string; teacher_name: string; subject: string; status: "pending" | "approved" | "rejected"; created_at: string };
 
 function Student() {
@@ -63,7 +63,7 @@ function Student() {
       }
       const [{ data: profileRow, error: profileError }, { data: studentRow, error: studentError }] = await Promise.all([
         (supabase as any).from("profiles").select("full_name, email").eq("id", user.id).maybeSingle(),
-        (supabase as any).from("students").select("roll_number, class_name, section").eq("profile_id", user.id).maybeSingle(),
+        (supabase as any).from("students").select("phone_number, class_name, section").eq("profile_id", user.id).maybeSingle(),
       ]);
       if (!active) return;
       if (profileError) {
@@ -81,7 +81,7 @@ function Student() {
         name: profileRow?.full_name || user.user_metadata?.full_name || user.email || "Student",
         email: profileRow?.email || user.email || "",
         studentId: "STU-" + rawId,
-        rollNumber: studentRow?.roll_number || null,
+        phoneNumber: studentRow?.phone_number ? String(studentRow.phone_number) : null,
         className: studentRow?.class_name || null,
         section: studentRow?.section || null,
       });
@@ -171,10 +171,10 @@ function Student() {
                 {profile?.studentId && <IdChip id={profile.studentId} />}
               </div>
               <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 border-t pt-3 text-xs text-muted-foreground">
-                {profile?.rollNumber && <span>Roll no. {profile.rollNumber}</span>}
+                {profile?.phoneNumber && <span>Roll no. {profile.rollNumber}</span>}
                 {profile?.className && <span>Class {profile.className}</span>}
                 {profile?.section && <span>Section {profile.section}</span>}
-                {!profile?.rollNumber && !profile?.className && !profile?.section && <span>Student details</span>}
+                {!profile?.phoneNumber && !profile?.className && !profile?.section && <span>Student details</span>}
               </div>
             </section>
             <section className="space-y-3" aria-label="Classroom status">
