@@ -80,13 +80,17 @@ function Teacher() {
       .select("id,title,topic,folder,storage_path,mime_type,size_bytes,available,allow_download,allow_share,anti_screenshot")
       .eq("teacher_id", identity.id).order("created_at", { ascending: false });
     if (error) toast.error("Unable to load Study Vault: " + error.message);
-    else setNotes((data || []).map((row: any) => ({
+    else {
+      const rows = data || [];
+      setFolders(Array.from(new Set(["General", ...rows.map((row: any) => String(row.folder || "General"))])));
+      setNotes(rows.map((row: any) => ({
       id: row.id, title: row.title, subject: identity.subject, topic: row.topic, folder: row.folder,
       size: `${(Number(row.size_bytes || 0) / 1048576).toFixed(2)} MB`,
       available: !!row.available, download: !!row.allow_download, share: !!row.allow_share,
       antiScreenshot: !!row.anti_screenshot, content: "", storagePath: row.storage_path,
       mimeType: row.mime_type, sizeBytes: Number(row.size_bytes || 0),
-    })));
+      })));
+    }
     setVaultLoading(false);
   };
   useEffect(() => { void loadVault(); }, [identity.id]);
