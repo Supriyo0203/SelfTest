@@ -32,7 +32,7 @@ export const Route = createFileRoute("/admin")({
 const statusBadge = { active: "success", pending: "warning", suspended: "danger" } as const;
 
 type TeacherRequest = { id: string; auth_user_id: string | null; full_name: string; email: string; subject: string | null; status: string; created_at: string };
-type AdminUser = { id: string; name: string; role: "teacher"; status: Status; joined: string; email: string };
+type AdminUser = { id: string; name: string; role: "teacher" | "student"; status: Status; joined: string; email: string; subject?: string; roll_number?: string; class_name?: string; section?: string };
 
 function Admin() {
   const [teacherRequests, setTeacherRequests] = useState<TeacherRequest[]>([]);
@@ -40,23 +40,45 @@ function Admin() {
   const [requestBusy, setRequestBusy] = useState<string | null>(null);
   const loadTeacherRequests = async () => {
     setRequestsLoading(true);
-    const { data, error } = await db
-      .from("teacher_requests")
-      .select("id, auth_user_id, full_name, email, subject, status, created_at")
-      .order("created_at", { ascending: true });
-    if (error) toast.error("Could not load teacher requests: " + error.message);
-    else {
-      const requests = (data ?? []) as TeacherRequest[];
-      setTeacherRequests(requests.filter((request) => request.status === "pending"));
-      setList(requests.map((request) => ({
-        id: request.auth_user_id || request.id,
-        name: request.full_name,
-        email: request.email,
-        role: "teacher" as const,
-        status: request.status === "approved" ? "active" as const : request.status === "rejected" ? "suspended" as const : "pending" as const,
-        joined: new Date(request.created_at).toLocaleDateString(),
-      })));
-    }
+    const [{ data: teacherData, error: teacherError }, { data: studentData, error: studentError }] = await Promise.all([
+      db.from("teacher_requests")
+        .select("id, auth_user_id, full_name, email, subject, status, created_at")
+        .order("created_at", { ascending: true }),
+      db.rpc("admin_list_students"),
+    ]);
+
+    if (teacherError) toast.error("Could not load teacher accounts: " + teacherError.message);
+    if (studentError) toast.error("Could not load student accounts. Apply the admin student-list migration in Supabase: " + studentError.message);
+
+    const teacherRequests = (teacherData ?? []) as TeacherRequest[];
+    setTeacherRequests(teacherRequests.filter((request) => request.status === "pending"));
+    const teacherUsers: AdminUser[] = teacherRequests.map((request) => ({
+      id: request.auth_user_id || request.id,
+      name: request.full_name,
+      email: request.email,
+      subject: request.subject || "—",
+      role: "teacher",
+      status: request.status === "approved" ? "active" : request.status === "rejected" ? "suspended" : "pending",
+      joined: new Date(request.created_at).toLocaleDateString(),
+    }));
+
+    const studentUsers: AdminUser[] = (studentData ?? []).map((student: {
+      student_id: string; full_name: string | null; email: string | null;
+      roll_number: string | null; class_name: string | null; section: string | null;
+      status: string; joined_at: string | null;
+    }) => ({
+      id: student.student_id,
+      name: student.full_name || "Student",
+      email: student.email || "—",
+      role: "student",
+      status: student.status === "pending" ? "pending" : student.status === "rejected" ? "suspended" : "active",
+      roll_number: student.roll_number || "—",
+      class_name: student.class_name || "—",
+      section: student.section || "—",
+      joined: student.joined_at ? new Date(student.joined_at).toLocaleDateString() : "—",
+    }));
+
+    setList([...teacherUsers, ...studentUsers]);
     setRequestsLoading(false);
   };
   useEffect(() => { void loadTeacherRequests(); }, []);
@@ -112,24 +134,31 @@ function Admin() {
               <SelectContent><SelectItem value="all">All statuses</SelectItem><SelectItem value="active">Active</SelectItem><SelectItem value="pending">Pending</SelectItem><SelectItem value="suspended">Suspended</SelectItem></SelectContent></Select>
           </div>
           <Table>
-            <TableHeader><TableRow><TableHead>ID</TableHead><TableHead>Name</TableHead><TableHead>Role</TableHead><TableHead>Status</TableHead><TableHead>Joined</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
+            <TableHeader><TableRow><TableHead>ID</TableHead><TableHead>Name</TableHead><TableHead>Email</TableHead><TableHead>Subject</TableHead><TableHead>Roll No.</TableHead><TableHead>Class</TableHead><TableHead>Section</TableHead><TableHead>Role</TableHead><TableHead>Status</TableHead><TableHead>Joined</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
             <TableBody>
               {rows.map((u) => (
                 <TableRow key={u.id}>
                   <TableCell><IdChip id={u.id} /></TableCell>
                   <TableCell className="font-medium"><button className="underline-offset-2 hover:underline" onClick={() => setPerson(u.id)}>{u.name}</button></TableCell>
+                  <TableCell className="text-sm">{u.email}</TableCell>
+                  <TableCell className="text-sm">{u.role === "teacher" ? u.subject || "—" : "—"}</TableCell>
+                  <TableCell className="text-sm">{u.role === "student" ? u.roll_number || "—" : "—"}</TableCell>
+                  <TableCell className="text-sm">{u.role === "student" ? u.class_name || "—" : "—"}</TableCell>
+                  <TableCell className="text-sm">{u.role === "student" ? u.section || "—" : "—"}</TableCell>
                   <TableCell className="capitalize">{u.role}</TableCell>
                   <TableCell><Badge variant={statusBadge[u.status]} className="capitalize">{u.status}</Badge></TableCell>
                   <TableCell className="font-mono text-xs text-muted-foreground">{u.joined}</TableCell>
                   <TableCell className="space-x-1 text-right">
                     <Button size="sm" variant="ghost" aria-label="View details" onClick={() => setPerson(u.id)}><Eye className="h-4 w-4" /></Button>
-                    <Button size="sm" variant="ghost" aria-label="Approve" onClick={() => set(u.id, "active")}><Check className="h-4 w-4 text-success" /></Button>
-                    <Button size="sm" variant="ghost" aria-label="Suspend" onClick={() => set(u.id, "suspended")}><Ban className="h-4 w-4 text-warning-foreground" /></Button>
-                    <Button size="sm" variant="ghost" aria-label="Delete" onClick={() => { setList((l) => l.filter((x) => x.id !== u.id)); toast(`${u.id} deleted`); }}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                    {u.role === "teacher" && <>
+                      <Button size="sm" variant="ghost" aria-label="Approve" onClick={() => set(u.id, "active")}><Check className="h-4 w-4 text-success" /></Button>
+                      <Button size="sm" variant="ghost" aria-label="Suspend" onClick={() => set(u.id, "suspended")}><Ban className="h-4 w-4 text-warning-foreground" /></Button>
+                      <Button size="sm" variant="ghost" aria-label="Delete" onClick={() => { setList((l) => l.filter((x) => x.id !== u.id)); toast(`${u.id} deleted`); }}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                    </>}
                   </TableCell>
                 </TableRow>
               ))}
-              {rows.length === 0 && <TableRow><TableCell colSpan={6} className="py-8 text-center text-muted-foreground">No users match these filters.</TableCell></TableRow>}
+              {rows.length === 0 && <TableRow><TableCell colSpan={11} className="py-8 text-center text-muted-foreground">No users match these filters.</TableCell></TableRow>}
             </TableBody>
           </Table>
         </Section>
