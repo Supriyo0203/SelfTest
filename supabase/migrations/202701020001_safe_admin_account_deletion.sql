@@ -46,8 +46,10 @@ begin
 
   if v_target_role = 'student' then
     -- Remove attempts first; answers referencing attempt_id cascade.
-    delete from public.test_attempts
-    where student_id = p_target_user_id;
+    delete from public.test_attempts ta
+    using public.students s
+    where ta.student_id = s.id
+      and s.profile_id = p_target_user_id;
     get diagnostics v_attempts_deleted = row_count;
 
     -- Remove requests made by the departing student.
