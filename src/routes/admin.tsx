@@ -177,8 +177,8 @@ function Admin() {
                     {u.role === "teacher" && <>
                       <Button size="sm" variant="ghost" aria-label="Approve" onClick={() => set(u.id, "active")}><Check className="h-4 w-4 text-success" /></Button>
                       <Button size="sm" variant="ghost" aria-label="Suspend" onClick={() => set(u.id, "suspended")}><Ban className="h-4 w-4 text-warning-foreground" /></Button>
-                      <Button size="sm" variant="ghost" aria-label="Delete permanently" title="Delete permanently" onClick={() => { setDeleteConfirmation(""); setDeleteTarget(u); }}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                     </>}
+                    <Button size="sm" variant="ghost" aria-label={`Delete ${u.role} permanently`} title="Delete permanently" onClick={() => { setDeleteConfirmation(""); setDeleteTarget(u); }}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                   </TableCell>
                 </TableRow>
               ))}
