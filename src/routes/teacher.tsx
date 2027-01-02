@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { exams, leaderboard, violations, updateExam, type Material } from "@/lib/mock-data";
-import { useCommunity, addNote, deleteNote, toggleNote, deleteStorageItem, refreshExams } from "@/lib/community-store";
+import { deleteStorageItem, refreshExams } from "@/lib/community-store";
 import { AnnouncementBoard, TeacherDoubts, useDoubtExpiry } from "@/components/selftest/Community";
 import { toast } from "sonner";
 import { UploadNoteDialog, ExamBuilder, LiveMonitor } from "@/components/selftest/TeacherTools";
@@ -28,6 +28,7 @@ export const Route = createFileRoute("/teacher")({
 });
 
 const typeLabel = { MOCK: "Mock Test", QUIZ: "Quiz", PIQ: "PIQ" } as const;
+type VaultMaterial = Material & { storagePath: string; mimeType: string | null; sizeBytes: number };
 const perms: { key: keyof Pick<Material, "available" | "download" | "share" | "antiScreenshot">; label: string }[] = [
   { key: "available", label: "Available" }, { key: "download", label: "Allow Download" },
   { key: "share", label: "Allow Share" }, { key: "antiScreenshot", label: "Anti-Screenshot" },
@@ -70,11 +71,33 @@ function Teacher() {
     return () => { active = false; };
   }, []);
   const currentTeacher = identity;
-  const { notes } = useCommunity();
+  const [notes, setNotes] = useState<VaultMaterial[]>([]);
+  const [vaultLoading, setVaultLoading] = useState(false);
+  const loadVault = async () => {
+    if (!identity.id || identity.id === "TCH-...") return;
+    setVaultLoading(true);
+    const { data, error } = await (supabase as any).from("classroom_materials")
+      .select("id,title,topic,folder,storage_path,mime_type,size_bytes,available,allow_download,allow_share,anti_screenshot")
+      .eq("teacher_id", identity.id).order("created_at", { ascending: false });
+    if (error) toast.error("Unable to load Study Vault: " + error.message);
+    else {
+      const rows = data || [];
+      setFolders(Array.from(new Set(["General", ...rows.map((row: any) => String(row.folder || "General"))])));
+      setNotes(rows.map((row: any) => ({
+      id: row.id, title: row.title, subject: identity.subject, topic: row.topic, folder: row.folder,
+      size: `${(Number(row.size_bytes || 0) / 1048576).toFixed(2)} MB`,
+      available: !!row.available, download: !!row.allow_download, share: !!row.allow_share,
+      antiScreenshot: !!row.anti_screenshot, content: "", storagePath: row.storage_path,
+      mimeType: row.mime_type, sizeBytes: Number(row.size_bytes || 0),
+      })));
+    }
+    setVaultLoading(false);
+  };
+  useEffect(() => { void loadVault(); }, [identity.id]);
   useDoubtExpiry();
   const [copied, setCopied] = useState(false);
   const [person, setPerson] = useState<{ id: string; studentId: string; name: string; email: string; phone_number: string; class_name: string; section: string; requested: string } | null>(null);
-  const [folders, setFolders] = useState(() => Array.from(new Set(notes.map((m) => m.folder ?? "General"))));
+  const [folders, setFolders] = useState<string[]>(["General"]);
   const [folder, setFolder] = useState("all");
   const refresh = refreshExams;
   const addFolder = (f: string) => setFolders((x) => x.includes(f) ? x : [...x, f]);
@@ -95,7 +118,42 @@ function Teacher() {
       toast[ok ? "success" : "info"](ok ? "Student approved and added to your classroom." : "Student request rejected.");
     } catch (error) { toast.error(error instanceof Error ? error.message : "Unable to update this student request."); }
   };
-  const toggle = (id: string, key: (typeof perms)[number]["key"]) => toggleNote(id, key);
+  const uploadVaultNote = async (file: File, topic: string, selectedFolder: string) => {
+    if (file.size > 50 * 1024 * 1024) { toast.error("File size must be 50 MB or less."); return false; }
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const storagePath = `${currentTeacher.id}/${crypto.randomUUID()}-${safeName}`;
+    const { error: uploadError } = await supabase.storage.from("classroom-notes").upload(storagePath, file, { upsert: false, contentType: file.type || "application/octet-stream" });
+    if (uploadError) { toast.error("Upload failed: " + uploadError.message); return false; }
+    const { error: insertError } = await (supabase as any).from("classroom_materials").insert({
+      teacher_id: currentTeacher.id, title: file.name, topic, folder: selectedFolder,
+      storage_path: storagePath, mime_type: file.type || null, size_bytes: file.size,
+      available: false, allow_download: false, allow_share: false, anti_screenshot: true,
+    });
+    if (insertError) {
+      await supabase.storage.from("classroom-notes").remove([storagePath]);
+      toast.error("Could not save note details: " + insertError.message); return false;
+    }
+    addFolder(selectedFolder); setFolder(selectedFolder); await loadVault();
+    toast.success(`Uploaded to ${selectedFolder} — hidden from students until marked Available.`);
+    return true;
+  };
+  const toggle = async (id: string, key: (typeof perms)[number]["key"]) => {
+    const row = notes.find((item) => item.id === id);
+    if (!row) return;
+    const column = key === "available" ? "available" : key === "download" ? "allow_download" : key === "share" ? "allow_share" : "anti_screenshot";
+    const value = !row[key];
+    const { error } = await (supabase as any).from("classroom_materials").update({ [column]: value }).eq("id", id).eq("teacher_id", currentTeacher.id);
+    if (error) { toast.error("Unable to update permission: " + error.message); return; }
+    setNotes((items) => items.map((item) => item.id === id ? { ...item, [key]: value } : item));
+  };
+  const removeVaultNote = async (item: VaultMaterial) => {
+    const { error } = await (supabase as any).from("classroom_materials").delete().eq("id", item.id).eq("teacher_id", currentTeacher.id);
+    if (error) { toast.error("Unable to delete note: " + error.message); return; }
+    const { error: storageError } = await supabase.storage.from("classroom-notes").remove([item.storagePath]);
+    if (storageError) toast.error("Note record deleted, but its stored file could not be removed: " + storageError.message);
+    setNotes((items) => items.filter((note) => note.id !== item.id));
+    toast.success(`Deleted ${item.title}`);
+  };
 
   return (
     <div className="min-h-screen">
@@ -145,7 +203,7 @@ function Teacher() {
 
           <Section title="Study vault & permissions" desc="Control exactly what students can do with each note.">
             <div className="mb-4 flex flex-wrap items-center gap-2">
-              <UploadNoteDialog folders={folders} onNewFolder={addFolder} onUpload={(f, topic, fd) => { const ok = addNote({ id: crypto.randomUUID(), title: f.name, topic, folder: fd, subject: currentTeacher.subject, size: `${(f.size / 1e6).toFixed(1)} MB`, file: { name: f.name, url: URL.createObjectURL(f), kind: f.type.startsWith("image/") ? "image" : "document", sizeMB: f.size / 1e6 }, available: false, download: false, share: false, antiScreenshot: true, content: `Notes on ${topic}.` }); if (!ok) { toast.error("Storage limit reached. Contact admin."); return false; } setFolder(fd); toast.success(`Uploaded to ${fd} — hidden until you mark it Available`); return true; }} />
+              <UploadNoteDialog folders={folders} onNewFolder={addFolder} onUpload={uploadVaultNote} />
               <Button size="sm" variant="outline" onClick={() => { const f = prompt("New folder name")?.trim(); if (f) { addFolder(f); setFolder(f); } }}><FolderPlus className="h-4 w-4" />New folder</Button>
             </div>
             <div className="mb-3 flex flex-wrap gap-1.5">
@@ -156,14 +214,15 @@ function Teacher() {
               ))}
             </div>
             <div className="space-y-3">
-              {shown.length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">This folder is empty.</p>}
+              {vaultLoading && <p className="py-3 text-center text-sm text-muted-foreground">Loading Study Vault...</p>}
+              {!vaultLoading && shown.length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">This folder is empty.</p>}
               {shown.map((m) => (
                 <div key={m.id} className="rounded-2xl border-2 bg-muted/40 p-3 transition hover:border-primary">
                   <div className="flex flex-wrap items-center gap-2">
                     <FileText className="h-4 w-4 text-primary" />
                     <span className="flex-1 font-medium">{m.title}{m.topic && <span className="ml-2 text-xs font-normal text-muted-foreground">· {m.topic}</span>}</span>
                     <span className="font-mono text-xs text-muted-foreground">{m.size}</span>
-                    <Button size="sm" variant="ghost" aria-label={`Delete ${m.title}`} onClick={() => { if (confirm(`Delete "${m.title}"?`)) { deleteNote(m.id); toast(`Deleted ${m.title}`); } }}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                    <Button size="sm" variant="ghost" aria-label={`Delete ${m.title}`} onClick={() => { if (confirm(`Delete "${m.title}"?`)) void removeVaultNote(m as VaultMaterial); }}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                   </div>
                   <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                     {perms.map((p) => (

@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { violations, exams, type Status } from "@/lib/mock-data";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -101,12 +101,36 @@ function Admin() {
   const [role, setRole] = useState("all");
   const [status, setStatus] = useState("all");
   const [person, setPerson] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AdminUser | null>(null);
+  const [deleteConfirmation, setDeleteConfirmation] = useState("");
+  const [deleteBusy, setDeleteBusy] = useState(false);
   useDoubtExpiry();
   const [kpi, setKpi] = useState<null | "teachers" | "students" | "pending" | "live" | "alerts">(null);
   const rows = useMemo(() => list.filter((u) =>
     (role === "all" || u.role === role) && (status === "all" || u.status === status) &&
     (u.name + u.id + u.email).toLowerCase().includes(q.toLowerCase())), [list, q, role, status]);
   const set = (id: string, s: Status) => { setList((l) => l.map((u) => u.id === id ? { ...u, status: s } : u)); toast.success(`${id} is now ${s}`); };
+  const permanentlyDeleteAccount = async () => {
+    if (!deleteTarget || deleteConfirmation !== "DELETE") return;
+    setDeleteBusy(true);
+    try {
+      const { data, error } = await db.functions.invoke("admin-delete-account", {
+        body: { userId: deleteTarget.id, confirmation: "DELETE" },
+      });
+      if (error) throw error;
+      if (!data?.success) throw new Error(data?.error || "Account deletion failed.");
+      setList((current) => current.filter((user) => user.id !== deleteTarget.id));
+      setTeacherRequests((current) => current.filter((request) => request.auth_user_id !== deleteTarget.id));
+      toast.success(`${deleteTarget.role === "student" ? "Student" : "Teacher"} account permanently deleted.`);
+      setDeleteTarget(null);
+      setDeleteConfirmation("");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not delete account.";
+      toast.error(message);
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
 
   return (
     <div className="min-h-screen">
@@ -153,8 +177,8 @@ function Admin() {
                     {u.role === "teacher" && <>
                       <Button size="sm" variant="ghost" aria-label="Approve" onClick={() => set(u.id, "active")}><Check className="h-4 w-4 text-success" /></Button>
                       <Button size="sm" variant="ghost" aria-label="Suspend" onClick={() => set(u.id, "suspended")}><Ban className="h-4 w-4 text-warning-foreground" /></Button>
-                      <Button size="sm" variant="ghost" aria-label="Delete" onClick={() => { setList((l) => l.filter((x) => x.id !== u.id)); toast(`${u.id} deleted`); }}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                     </>}
+                    <Button size="sm" variant="ghost" aria-label={`Delete ${u.role} permanently`} title="Delete permanently" onClick={() => { setDeleteConfirmation(""); setDeleteTarget(u); }}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                   </TableCell>
                 </TableRow>
               ))}
@@ -190,6 +214,35 @@ function Admin() {
         <StorageManager />
         <AnnouncementBoard me={{ id: "ADMIN", name: "Platform Admin", role: "admin" }} canPost desc="Your posts notify every teacher. Teachers can comment." />
       </main>
+      <Dialog open={!!deleteTarget} onOpenChange={(open) => { if (!open && !deleteBusy) { setDeleteTarget(null); setDeleteConfirmation(""); } }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="text-destructive">Permanently delete account?</DialogTitle>
+            <DialogDescription>
+              This requests deletion of the selected Supabase Auth account. Database foreign-key restrictions may block deletion to protect related institute records.
+            </DialogDescription>
+          </DialogHeader>
+          {deleteTarget && (
+            <div className="space-y-3 text-sm">
+              <div className="rounded-lg border p-3">
+                <p className="font-semibold">{deleteTarget.name}</p>
+                <p className="break-all text-muted-foreground">{deleteTarget.email}</p>
+                <p className="capitalize text-muted-foreground">{deleteTarget.role}</p>
+                <p className="font-mono text-xs text-muted-foreground">{deleteTarget.id}</p>
+              </div>
+              <p className="text-destructive">This action cannot be undone. Shared academic records are not intentionally removed by this button.</p>
+              <label htmlFor="admin-delete-confirmation" className="block font-medium">Type DELETE to confirm</label>
+              <Input id="admin-delete-confirmation" autoComplete="off" value={deleteConfirmation} onChange={(event) => setDeleteConfirmation(event.target.value)} placeholder="DELETE" />
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" disabled={deleteBusy} onClick={() => { setDeleteTarget(null); setDeleteConfirmation(""); }}>Cancel</Button>
+            <Button variant="destructive" disabled={deleteBusy || deleteConfirmation !== "DELETE"} onClick={() => void permanentlyDeleteAccount()}>
+              <Trash2 className="h-4 w-4" /> {deleteBusy ? "Deleting..." : "Confirm permanent deletion"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <Dialog open={!!person} onOpenChange={(open) => !open && setPerson(null)}>
         <DialogContent>
           {(() => {

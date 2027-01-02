@@ -1,18 +1,19 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ArrowLeft, BookOpen, CalendarClock, Download, FileText, GraduationCap } from "lucide-react";
+import { ArrowLeft, BookOpen, CalendarClock, Download, FileText, GraduationCap, Share2 } from "lucide-react";
 import { AuthGate } from "@/components/selftest/AuthGate";
 import { AppHeader } from "@/components/selftest/AppHeader";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/classroom/$teacherId")({
   head: () => ({ meta: [{ title: "Teacher Classroom — SelfTest" }, { name: "description", content: "Teacher-shared notes and exams." }] }),
   component: () => <AuthGate role="student"><Classroom /></AuthGate>,
 });
 
-type Material = { id: string; title: string; topic: string; folder: string; storage_path: string; mime_type: string | null; size_bytes: number; allow_download: boolean; created_at: string };
+type Material = { id: string; title: string; topic: string; folder: string; storage_path: string; mime_type: string | null; size_bytes: number; allow_download: boolean; allow_share: boolean; created_at: string };
 type ClassroomData = { teacher: { id: string; name: string; subject: string }; materials: Material[]; exams: Array<{ id: string; title: string; exam_type: string; scheduled_at: string; exam_data: Record<string, unknown> }> };
 
 function Classroom() {
@@ -54,7 +55,7 @@ function Classroom() {
             {data.materials.length ? <div className="grid gap-3 sm:grid-cols-2">
               {data.materials.map((item) => <article key={item.id} className="rounded-2xl border bg-card p-4 shadow-sm">
                 <div className="flex items-start gap-3"><div className="rounded-xl bg-primary/10 p-2 text-primary"><FileText className="h-5 w-5" /></div><div className="min-w-0 flex-1"><h3 className="font-semibold">{item.title}</h3><p className="text-sm text-muted-foreground">{item.topic} · {item.folder}</p><p className="mt-1 text-xs text-muted-foreground">{(item.size_bytes / 1048576).toFixed(2)} MB</p></div></div>
-                {urls[item.id] ? <div className="mt-4 flex gap-2"><Button asChild size="sm" className="flex-1"><a href={urls[item.id]} target="_blank" rel="noreferrer">Open note</a></Button>{item.allow_download && <Button asChild size="sm" variant="outline"><a href={urls[item.id]} download><Download className="h-4 w-4" /></a></Button>}</div> : <p className="mt-3 text-xs text-muted-foreground">File link is temporarily unavailable.</p>}
+                {urls[item.id] ? <div className="mt-4 flex gap-2"><Button asChild size="sm" className="flex-1"><a href={urls[item.id]} target="_blank" rel="noreferrer">Open note</a></Button>{item.allow_download && <Button asChild size="sm" variant="outline"><a href={urls[item.id]} download><Download className="h-4 w-4" /><span className="sr-only">Download</span></a></Button>}{item.allow_share && <Button size="sm" variant="outline" onClick={async () => { const shareUrl = urls[item.id]; try { if (navigator.share) await navigator.share({ title: item.title, url: shareUrl }); else { await navigator.clipboard.writeText(shareUrl); toast.success("Note link copied."); } } catch (error) { if (!(error instanceof Error && error.name === "AbortError")) toast.error("Unable to share this note."); } }}><Share2 className="h-4 w-4" /><span className="sr-only">Share</span></Button>}</div> : <p className="mt-3 text-xs text-muted-foreground">File link is temporarily unavailable.</p>}
               </article>)}
             </div> : <Empty icon={<BookOpen className="h-5 w-5" />} title="No notes shared yet" text="The teacher has not made any notes available." />}
           </section>

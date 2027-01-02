@@ -17,19 +17,24 @@ import { checkStorage } from "@/lib/community-store";
 import { validateExamSettings } from "@/lib/platform-rules";
 import { toast } from "sonner";
 
-export function UploadNoteDialog({ folders, onUpload, onNewFolder }: { folders: string[]; onUpload: (f: File, topic: string, folder: string) => boolean; onNewFolder: (name: string) => void }) {
+export function UploadNoteDialog({ folders, onUpload, onNewFolder }: { folders: string[]; onUpload: (f: File, topic: string, folder: string) => boolean | Promise<boolean>; onNewFolder: (name: string) => void }) {
   const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [topic, setTopic] = useState("");
   const [folder, setFolder] = useState(folders[0] ?? "");
   const [newFolder, setNewFolder] = useState("");
-  const save = () => {
+  const save = async () => {
     if (!file) { toast.error("Choose a file first"); return; }
     if (!topic.trim()) { toast.error("Give the topic name"); return; }
     let f = folder;
     if (newFolder.trim()) { f = newFolder.trim(); onNewFolder(f); }
     if (!f) { toast.error("Choose or create a folder"); return; }
-    if (!onUpload(file, topic.trim(), f)) return; setOpen(false); setFile(null); setTopic(""); setNewFolder("");
+    setSaving(true);
+    try {
+      if (!await onUpload(file, topic.trim(), f)) return;
+      setOpen(false); setFile(null); setTopic(""); setNewFolder("");
+    } finally { setSaving(false); }
   };
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -49,7 +54,7 @@ export function UploadNoteDialog({ folders, onUpload, onNewFolder }: { folders: 
             <div className="space-y-1.5"><Label>…or new folder</Label><Input placeholder="New folder name" value={newFolder} onChange={(e) => setNewFolder(e.target.value)} /></div>
           </div>
         </div>
-        <DialogFooter><Button onClick={save}>Upload</Button></DialogFooter>
+        <DialogFooter><Button onClick={() => void save()} disabled={saving}>{saving ? "Uploading..." : "Upload"}</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   );
