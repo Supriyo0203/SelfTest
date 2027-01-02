@@ -20,9 +20,7 @@ Deno.serve(async (req) => {
     const url = Deno.env.get("SUPABASE_URL");
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    if (!url || !anonKey || !serviceKey) {
-      return respond(500, { success: false, error: "Server configuration is incomplete" });
-    }
+    if (!url || !anonKey || !serviceKey) return respond(500, { success: false, error: "Server configuration is incomplete" });
 
     const authorization = req.headers.get("Authorization");
     if (!authorization) return respond(401, { success: false, error: "Authentication required" });
@@ -40,9 +38,7 @@ Deno.serve(async (req) => {
 
     const { data: callerProfile, error: callerProfileError } = await adminClient
       .from("profiles").select("role").eq("id", callerData.user.id).maybeSingle();
-    if (callerProfileError || callerProfile?.role !== "admin") {
-      return respond(403, { success: false, error: "Only an administrator can delete accounts" });
-    }
+    if (callerProfileError || callerProfile?.role !== "admin") return respond(403, { success: false, error: "Only an administrator can delete accounts" });
 
     const body = await req.json();
     const userId = body?.userId;
@@ -51,6 +47,7 @@ Deno.serve(async (req) => {
     }
     if (userId === callerData.user.id) return respond(403, { success: false, error: "You cannot delete your own admin account" });
 
+    // Validate target and role before any destructive work.
     const { data: target, error: targetError } = await adminClient
       .from("profiles").select("id, role").eq("id", userId).maybeSingle();
     if (targetError) return respond(500, { success: false, error: "Could not verify target account" });
@@ -58,18 +55,49 @@ Deno.serve(async (req) => {
       return respond(404, { success: false, error: "Only existing student or teacher accounts can be deleted" });
     }
 
-    // Auth deletion invokes configured FK cascades. Restrict/NO ACTION dependencies
-    // intentionally block deletion rather than risking unrelated academic records.
-    const { error: deletionError } = await adminClient.auth.admin.deleteUser(userId);
-    if (deletionError) {
-      console.error("Account deletion blocked:", deletionError.message);
-      return respond(409, {
-        success: false,
-        error: "Deletion was blocked by related database records. No account was reported as deleted. Review dependent records and retry.",
-      });
+    // This privileged RPC removes a student's attempts/requests or clears a
+    // departing teacher's NO ACTION requests and transfers their institute tests
+    // to the deleting admin. It does not delete shared tests or their questions.
+    const { data: cleanup, error: cleanupError } = await adminClient.rpc(
+      "prepare_admin_account_deletion",
+      { p_target_user_id: userId, p_admin_user_id: callerData.user.id },
+    );
+    if (cleanupError) {
+      console.error("Account cleanup preparation failed:", cleanupError.message);
+      return respond(409, { success: false, error: "Related database records could not be safely prepared. The Auth account was not deleted." });
     }
 
-    return respond(200, { success: true, message: "Account deleted" });
+    // Remove the departing teacher's private classroom files. The database
+    // classroom rows are removed by their configured FK cascades.
+    if (target.role === "teacher") {
+      const { data: teacher } = await adminClient.from("teachers")
+        .select("employee_id").eq("profile_id", userId).maybeSingle();
+      if (teacher?.employee_id) {
+        const prefix = String(teacher.employee_id);
+        const { data: files, error: listError } = await adminClient.storage
+          .from("classroom-notes").list(prefix, { limit: 1000 });
+        if (listError) {
+          console.error("Could not list teacher classroom files:", listError.message);
+          return respond(409, { success: false, error: "Could not safely inspect teacher classroom storage. Auth account was not deleted." });
+        }
+        const paths = (files ?? []).filter((item) => item.name).map((item) => prefix + "/" + item.name);
+        if (paths.length) {
+          const { error: storageError } = await adminClient.storage.from("classroom-notes").remove(paths);
+          if (storageError) {
+            console.error("Could not remove teacher classroom files:", storageError.message);
+            return respond(409, { success: false, error: "Could not remove teacher classroom files. Auth account was not deleted." });
+          }
+        }
+      }
+    }
+
+    const { error: deletionError } = await adminClient.auth.admin.deleteUser(userId);
+    if (deletionError) {
+      console.error("Auth deletion failed:", deletionError.message);
+      return respond(409, { success: false, error: "Auth deletion was blocked. Related cleanup may already have occurred; inspect the account before retrying." });
+    }
+
+    return respond(200, { success: true, message: "Account and prepared dependent records deleted", cleanup });
   } catch (error) {
     console.error("admin-delete-account:", error);
     return respond(500, { success: false, error: "Unexpected server error" });
